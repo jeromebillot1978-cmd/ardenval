@@ -1,0 +1,92 @@
+/**
+ * Petits utilitaires d'interface : échappement HTML, formatage des nombres,
+ * coûts, notifications éphémères (toasts) et fenêtre modale.
+ */
+import { RESOURCES, RESOURCE_INFO } from '/shared/gameData.js';
+
+/** Échappe une chaîne pour l'insérer sans risque dans du HTML. */
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const nf = new Intl.NumberFormat('fr-FR');
+/** 12 345 */
+export const fmt = (n) => nf.format(Math.floor(n));
+/** 12,3 k / 1,2 M pour les grands nombres. */
+export function short(n) {
+  n = Math.floor(n);
+  if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(1).replace('.', ',')} M`;
+  if (Math.abs(n) >= 1e4) return `${(n / 1e3).toFixed(1).replace('.', ',')} k`;
+  return nf.format(n);
+}
+/** Nombre à une décimale, virgule française. */
+export const dec = (n) => n.toFixed(1).replace('.', ',');
+/** Taux par minute avec signe. */
+export const rate = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}/min`;
+
+/**
+ * Pastilles de coût. Chaque pastille porte data-res/data-amt pour que le
+ * minuteur global mette à jour sa couleur quand les ressources augmentent.
+ */
+export function costHTML(cost, resources) {
+  return `<div class="costs">${RESOURCES.filter((r) => cost[r] > 0).map((r) => `
+    <span class="cost ${resources[r] < cost[r] ? 'missing' : ''}" data-res="${r}" data-amt="${cost[r]}" title="${RESOURCE_INFO[r].name}">
+      ${RESOURCE_INFO[r].icon} ${short(cost[r])}</span>`).join('')}</div>`;
+}
+
+/** Récompense en texte avec icônes. */
+export function rewardHTML(reward) {
+  return RESOURCES.filter((r) => reward[r]).map((r) => `<span class="pill">${RESOURCE_INFO[r].icon} ${short(reward[r])}</span>`).join(' ');
+}
+
+/** Attribut data-need (JSON) pour activer un bouton dès que le coût est payable. */
+export const need = (cost) => `data-need='${JSON.stringify(cost)}'`;
+
+/* ------------------------------- Toasts --------------------------------- */
+export function toast(type, title, message = '', ms = 4500) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = `toast t-${type}`;
+  el.innerHTML = `<b>${esc(title)}</b>${esc(message)}`;
+  box.prepend(el);
+  while (box.children.length > 4) box.lastChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
+  el.addEventListener('click', () => el.remove());
+}
+
+/* ------------------------------- Modale --------------------------------- */
+let onCloseCb = null;
+export function openModal(html, onMount, onClose) {
+  const modal = document.getElementById('modal');
+  document.getElementById('modal-body').innerHTML = html;
+  modal.hidden = false;
+  onCloseCb = onClose || null;
+  if (onMount) onMount(document.getElementById('modal-body'));
+}
+export function closeModal() {
+  document.getElementById('modal').hidden = true;
+  document.getElementById('modal-body').innerHTML = '';
+  if (onCloseCb) { const cb = onCloseCb; onCloseCb = null; cb(); }
+}
+export const isModalOpen = () => !document.getElementById('modal').hidden;
+
+/** Confirmation asynchrone dans la modale. */
+export function confirmBox(title, text, okLabel = 'Confirmer', danger = false) {
+  return new Promise((resolve) => {
+    let answered = false;
+    openModal(`<h2>${esc(title)}</h2><p>${text}</p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn btn-ghost" data-c="0">Annuler</button>
+        <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-c="1">${esc(okLabel)}</button>
+      </div>`, (root) => {
+      root.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
+        answered = true; closeModal(); resolve(b.dataset.c === '1');
+      }));
+    }, () => { if (!answered) resolve(false); });
+  });
+}
+
+/** Barre de progression d'un chantier (mise à jour par le minuteur global). */
+export function timerBar(start, end) {
+  return `<div class="progress"><i data-start="${start}" data-end="${end}" style="width:0%"></i></div>`;
+}

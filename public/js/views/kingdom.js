@@ -1,0 +1,127 @@
+/**
+ * Vue « Royaume » : bâtiments, chantiers et population.
+ */
+import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/gameData.js';
+import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel } from '/shared/rules.js';
+import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
+
+/** Texte décrivant l'effet du niveau actuel → niveau suivant. */
+function effectText(id, lvl, g) {
+  const next = lvl + 1;
+  const b = BUILDINGS[id];
+  if (b.produces) {
+    const r = RESOURCE_INFO[b.produces];
+    return `${r.icon} ${dec(buildingRate(id, lvl))}/min → <b>${dec(buildingRate(id, next))}/min</b>`;
+  }
+  switch (id) {
+    case 'townhall': {
+      const capNext = Math.round(1200 * Math.pow(1.5, next - 1));
+      return `Entrepôts ${fmt(g.storageCap)} → <b>${fmt(capNext)}</b> · Population +15 · Impôt +2 🪙/min${next === 5 ? ' · <b>2ᵉ chantier</b>' : ''}`;
+    }
+    case 'barracks': {
+      const unlock = Object.values(UNITS).find((u) => u.barracks === next);
+      return `Niveau max. de la forge : <b>${next}</b>${unlock ? ` · Débloque : <b>${unlock.icon} ${unlock.name}s</b>` : ''}`;
+    }
+    case 'market': {
+      const now = lvl ? Math.round(Math.min(0.95, 0.5 + 0.05 * lvl) * 100) : 0;
+      const nx = Math.round(Math.min(0.95, 0.5 + 0.05 * next) * 100);
+      return `Taux de change ${now} % → <b>${nx} %</b> · 🪙 ${dec(buildingRate(id, lvl))} → <b>${dec(buildingRate(id, next))}/min</b>`;
+    }
+    case 'wall': return `Défense et vie des défenseurs +${lvl * 10} % → <b>+${next * 10} %</b>`;
+    default: return '';
+  }
+}
+
+/** Carte d'un bâtiment. */
+function buildingCard(id, g, res) {
+  const b = BUILDINGS[id];
+  const lvl = g.buildings[id];
+  const job = g.queue.find((q) => q.building === id);
+  const maxed = lvl >= b.maxLevel;
+  const next = lvl + 1;
+  const thLock = next > maxAllowedLevel(g, id);
+  const slotsFull = g.queue.length >= g.buildSlots;
+  let foot;
+
+  if (job) {
+    foot = `
+      <div class="row"><span>🔨 Niveau ${job.level} en construction</span><span class="spacer"></span><b data-countdown="${job.end}">${formatDuration(job.remaining)}</b></div>
+      ${timerBar(job.start, job.end)}
+      <button class="btn btn-sm btn-ghost" data-action="cancel-build" data-id="${id}">Annuler (remboursé à 80 %)</button>`;
+  } else if (maxed) {
+    foot = `<div class="effect ok">✔ Niveau maximum atteint</div>`;
+  } else {
+    const cost = buildingCost(id, next);
+    const reason = thLock ? `Hôtel de ville niv. ${next - 1} requis` : slotsFull ? 'Chantier(s) occupé(s)' : '';
+    foot = `
+      <div class="effect">${effectText(id, lvl, g)}</div>
+      ${costHTML(cost, res)}
+      <div class="row">
+        <span class="muted">⏱ ${formatDuration(buildingTime(id, next))}</span><span class="spacer"></span>
+        ${reason
+    ? `<button class="btn btn-sm" disabled>${reason}</button>`
+    : `<button class="btn btn-primary btn-sm" data-action="build" data-id="${id}" ${need(cost)}>${lvl ? `Améliorer → ${next}` : 'Construire'}</button>`}
+      </div>`;
+  }
+
+  return `
+    <article class="card ${lvl === 0 && !job ? 'locked' : ''}" data-building="${id}">
+      <div class="card-head">
+        <div class="medallion">${b.icon}</div>
+        <div><div class="card-title">${b.name}</div><div class="lvl">${lvl ? `Niveau ${lvl} / ${b.maxLevel}` : 'Non construit'}</div></div>
+      </div>
+      <p class="card-desc">${b.desc}</p>
+      <div class="card-foot">${foot}</div>
+    </article>`;
+}
+
+export function render(g, res) {
+  const d = g.rateDetail;
+  const room = g.popCap - g.population;
+  return `
+    <div class="section-head">
+      <div><h2>🏰 ${esc(g.name)}</h2><p>Chantiers : ${g.queue.length} / ${g.buildSlots} · Entrepôts : ${fmt(g.storageCap)} par ressource</p></div>
+    </div>
+
+    <div class="grid" style="margin-bottom:1rem">
+      <section class="panel stack" id="population-panel">
+        <h3>👪 Population</h3>
+        <dl class="kv">
+          <dt>Habitants</dt><dd>${fmt(g.villagers)}</dd>
+          <dt>Soldats</dt><dd>${fmt(g.population - g.villagers)}</dd>
+          <dt>Population</dt><dd>${fmt(g.population)} / ${fmt(g.popCap)}</dd>
+        </dl>
+        <p class="muted" style="margin:0;font-size:.88rem">Les habitants paient l’impôt (0,15 🪙/min chacun), mangent 0,1 🌾/min et sont formés en soldats. +1 habitant toutes les ${GAME.villagerGrowthSeconds} s tant que la nourriture est positive.</p>
+        <div class="row">
+          <div class="qty">
+            <button class="btn" data-action="qty" data-target="vil-qty" data-d="-5">−</button>
+            <input id="vil-qty" data-keep type="number" min="1" value="5" />
+            <button class="btn" data-action="qty" data-target="vil-qty" data-d="5">+</button>
+          </div>
+          <button class="btn btn-primary btn-sm" data-action="villagers" ${room <= 0 ? 'disabled' : ''}>Accueillir (15 🌾 / habitant)</button>
+        </div>
+      </section>
+
+      <section class="panel stack">
+        <h3>📊 Économie (par minute)</h3>
+        <dl class="kv">
+          <dt>🪵 Bois</dt><dd>${rate(g.rates.wood)}</dd>
+          <dt>🪨 Pierre</dt><dd>${rate(g.rates.stone)}</dd>
+          <dt>🌾 Récoltes</dt><dd class="ok">+${dec(d.foodProd)}</dd>
+          <dt>&nbsp;&nbsp;– habitants</dt><dd class="bad">−${dec(d.villagerFood)}</dd>
+          <dt>&nbsp;&nbsp;– entretien armée</dt><dd class="bad">−${dec(d.upkeep)}</dd>
+          <dt>🌾 Nourriture nette</dt><dd class="${g.rates.food < 0 ? 'bad' : 'ok'}">${rate(g.rates.food)}</dd>
+          <dt>🪙 Or (impôt + marché)</dt><dd>${rate(g.rates.gold)}</dd>
+        </dl>
+        ${g.bonuses.prod || g.bonuses.gold ? `<p class="muted" style="margin:0;font-size:.85rem">Bonus des villages : +${Math.round(g.bonuses.prod * 100)} % production, +${Math.round(g.bonuses.gold * 100)} % or.</p>` : ''}
+      </section>
+    </div>
+
+    <div class="grid" id="buildings">${BUILDING_ORDER.map((id) => buildingCard(id, g, res)).join('')}</div>`;
+}
+
+export const actions = {
+  build: (el, ctx) => ctx.act('/game/build', { building: el.dataset.id }),
+  'cancel-build': (el, ctx) => ctx.act('/game/build/cancel', { building: el.dataset.id }),
+  villagers: (el, ctx) => ctx.act('/game/villagers', { count: ctx.intOf('vil-qty') }, 'Nouveaux habitants accueillis.'),
+};
