@@ -5,15 +5,16 @@ Bâtissez votre cité, gérez quatre ressources, levez une armée, explorez une 
 
 - **Front-end** : HTML, CSS, JavaScript moderne (modules ES, aucune compilation)
 - **Back-end** : Node.js + Express
-- **Base de données** : SQLite (module natif `node:sqlite` → **aucune compilation**, rien à installer en plus)
-- **Temps réel** : Server-Sent Events (notifications instantanées, sans bibliothèque)
-- **Une seule dépendance** : `express`
+- **Base de données** : **PostgreSQL Supabase** en ligne (Vercel) · **SQLite** intégré à Node en local (aucune installation)
+- **Suivi en direct** : le navigateur interroge `/api/poll` toutes les 6 s (compatible serverless)
+- **Deux dépendances** : `express`, `pg`
+- **Hébergement** : prêt pour **Vercel** (`vercel.json` + `api/index.js`)
 
 ---
 
 ## 1. Démarrage rapide (3 commandes)
 
-Prérequis : **Node.js 22.13 ou plus récent** (vérifier avec `node -v`). Téléchargement : https://nodejs.org (version LTS).
+Prérequis : **Node.js 22** (22.13 ou plus récent) (vérifier avec `node -v`). Téléchargement : https://nodejs.org (version LTS).
 
 ```bash
 cd ardenval
@@ -42,6 +43,8 @@ Autres commandes :
 
 Pour **repartir de zéro** : arrêtez le serveur et supprimez les fichiers `data/ardenval.db*`.
 
+Pour utiliser la base Supabase en local aussi : créez un fichier `.env` à partir de `.env.example`, puis lancez `node --env-file=.env server/index.js`.
+
 ---
 
 ## 2. Tutoriel de démarrage (joueur)
@@ -66,20 +69,22 @@ La sauvegarde est **automatique** : chaque action est enregistrée en base, l'é
 
 ```
 ardenval/
-├── package.json                  Scripts npm, dépendance unique (express), Node ≥ 22.13
+├── package.json                  Scripts npm, dépendances (express, pg), Node 22
+├── vercel.json                   Configuration Vercel (fichiers statiques + fonction API)
+├── .env.example                  Modèle des variables d'environnement (DATABASE_URL)
 ├── README.md                     Ce document
 ├── .gitignore
-├── data/                         Base SQLite (créée au premier lancement)
-│   └── ardenval.db
-├── shared/                       Code commun serveur + navigateur (servi sur /shared)
-│   ├── gameData.js               Données : bâtiments, unités, ennemis, quêtes, succès, événements, constantes
-│   └── rules.js                  Formules pures : coûts, durées, production, stockage, puissance, score
+├── api/
+│   └── index.js                  Point d'entrée Vercel : exporte l'application Express
+├── data/                         Base SQLite locale (créée au premier lancement)
 ├── server/
-│   ├── index.js                  Serveur Express, sécurité, erreurs, tick temps réel, démarrage
-│   ├── db.js                     Connexion SQLite, schéma, requêtes préparées, transactions
-│   ├── seed.js                   Données de démo (compte demo + 12 rivaux) et progression des bots
+│   ├── app.js                    Application Express : sécurité, statiques, API, erreurs
+│   ├── index.js                  Démarrage local (npm start)
+│   ├── db.js                     Deux moteurs (PostgreSQL / SQLite), schéma, transactions
+│   ├── repo.js                   Toutes les requêtes SQL
+│   ├── seed.js                   Données de démo, progression des bots, préparation de la base
 │   ├── middleware/
-│   │   └── auth.js               Authentification par jeton (en-tête Bearer ou ?token= pour SSE)
+│   │   └── auth.js               Authentification par jeton (en-tête Bearer)
 │   ├── routes/
 │   │   ├── auth.js               Invité, inscription, connexion, déconnexion, anti brute-force
 │   │   ├── game.js               Toutes les actions de jeu
@@ -92,16 +97,19 @@ ardenval/
 │   │   ├── quests.js             Quêtes principales, quotidiennes, succès, statistiques
 │   │   ├── kingdomStore.js       Charger → mettre à jour → agir → sauvegarder (atomique)
 │   │   ├── view.js               État public envoyé au navigateur
-│   │   ├── accounts.js           Hachage scrypt, jetons, création de joueur
-│   │   └── notifier.js           Notifications persistantes + diffusion SSE
+│   │   └── accounts.js           Hachage scrypt, jetons, création de joueur
 │   └── utils/
 │       ├── rng.js                Aléatoire déterministe (cartes reproductibles), tirages pondérés
-│       └── errors.js             Erreurs métier lisibles par le joueur
+│       ├── errors.js             Erreurs métier lisibles par le joueur
+│       └── async.js              Gestion des erreurs des routes asynchrones
 ├── public/
 │   ├── index.html                Écran d'accueil, interface de jeu, modale, tiroir, tutoriel
+│   ├── shared/                   Code commun serveur + navigateur
+│   │   ├── gameData.js           Données : bâtiments, unités, ennemis, quêtes, succès, événements
+│   │   └── rules.js              Formules pures : coûts, durées, production, puissance, score
 │   ├── css/style.css             Thème médiéval, responsive PC/mobile, animations
 │   └── js/
-│       ├── main.js               Démarrage, navigation, rendu, minuteurs, temps réel, compte
+│       ├── main.js               Démarrage, navigation, rendu, minuteurs, suivi en direct, compte
 │       ├── api.js                Client HTTP de l'API
 │       ├── store.js              État client + interpolation des ressources
 │       ├── ui.js                 Toasts, modale, formatage, coûts
@@ -126,15 +134,17 @@ ardenval/
 
 **Serveur autoritaire, calcul « paresseux ».** Aucun minuteur ne tourne par joueur. À chaque requête, `engine.update()` rattrape le temps écoulé depuis la dernière sauvegarde : production, fins de chantier (dans l'ordre chronologique, pour que la production change au bon moment), croissance, famine, événements et raids. C'est exact, très économe et ça fonctionne hors-ligne. Le navigateur ne fait qu'**interpoler** les compteurs pour l'animation ; il ne peut pas tricher.
 
-**Règles partagées.** `shared/gameData.js` et `shared/rules.js` sont importés à la fois par Node et par le navigateur : une seule source de vérité pour les coûts, durées et formules. Pour équilibrer le jeu, il suffit de modifier ces deux fichiers.
+**Règles partagées.** `public/shared/gameData.js` et `public/shared/rules.js` sont importés à la fois par Node et par le navigateur : une seule source de vérité pour les coûts, durées et formules. Pour équilibrer le jeu, il suffit de modifier ces deux fichiers.
 
-**Persistance atomique.** L'état d'un royaume est stocké en JSON dans `kingdoms.state` (le score est dupliqué dans une colonne indexée pour le classement). `kingdomStore.withKingdom()` exécute chargement → mise à jour → action → succès → sauvegarde dans **une transaction** ; une action refusée n'altère rien.
+**Persistance atomique.** L'état d'un royaume est stocké en JSON dans `kingdoms.state` (le score est dupliqué dans une colonne indexée pour le classement). `kingdomStore.withKingdom()` exécute chargement avec verrou (`SELECT … FOR UPDATE`) → mise à jour → action → succès → sauvegarde dans **une transaction** ; une action refusée n'altère rien.
 
-**Temps réel.** Chaque onglet ouvre un flux SSE (`/api/stream`). Le serveur met à jour les joueurs connectés toutes les 10 s et pousse aussitôt notifications, raids, fins de chantier et rapports.
+**Deux bases, un seul code.** Le SQL est écrit pour PostgreSQL ; `server/db.js` le convertit automatiquement pour SQLite. Si `DATABASE_URL` est définie → Supabase ; sinon → fichier SQLite local. Sur Supabase, les tables sont rangées dans un schéma séparé `ardenval` (RLS activé, inaccessible via les clés publiques), sans toucher aux autres tables du projet.
+
+**Suivi en direct.** Les hébergements serverless coupent les connexions longues : le navigateur interroge donc `/api/poll` toutes les 6 s (et juste après chaque action). Cette route fait avancer le royaume et renvoie les nouvelles notifications (raids, événements, fins de chantier), affichées en toasts. Les royaumes rivaux progressent sans minuteur, à l'ouverture du classement.
 
 **Combat.** Manche 0 « Volée » (unités à distance uniquement), puis jusqu'à 8 manches de mêlée simultanée. Dégâts = Σ(effectif × attaque) × aléa ±15 %, répartis au prorata des PV de chaque pile, réduits par la défense `× 10 / (10 + déf)`. Les blessures partielles sont conservées. Le mur multiplie défense et vie des défenseurs.
 
-**Optimisations.** Requêtes SQL préparées une seule fois, SQLite en mode WAL, index sur score/rapports/notifications, purge automatique (50 rapports, 100 notifications par joueur). Côté client : délégation d'événements (un écouteur par vue), barre de ressources mise à jour sans re-rendu, minuteur global unique pour tous les comptes à rebours, re-rendu qui préserve les saisies en cours, onglets lourds (rapports, classement) chargés à la demande, `prefers-reduced-motion` respecté.
+**Optimisations.** Petit pool de connexions adapté au serverless, requêtes préparées en cache (SQLite, mode WAL), index sur score/rapports/notifications, purge automatique (50 rapports, 100 notifications par joueur). Côté client : délégation d'événements (un écouteur par vue), barre de ressources mise à jour sans re-rendu, minuteur global unique pour tous les comptes à rebours, re-rendu qui préserve les saisies en cours, onglets lourds (rapports, classement) chargés à la demande, `prefers-reduced-motion` respecté.
 
 **Sécurité.** Mots de passe hachés avec scrypt + sel, comparaison en temps constant, jetons aléatoires de 192 bits, limitation des tentatives de connexion, validation de toutes les entrées côté serveur, échappement HTML systématique côté client, en-têtes de sécurité, taille des requêtes limitée.
 
@@ -169,17 +179,23 @@ Toutes les routes `/api/game/*` exigent `Authorization: Bearer <jeton>` et renvo
 | GET | `/api/reports` | — | 30 derniers rapports de bataille |
 | GET | `/api/notifications` | — | Historique + nombre de non-lues |
 | POST | `/api/notifications/read` | — | Tout marquer comme lu |
-| GET | `/api/stream?token=…` | — | Flux temps réel (SSE) |
+| GET | `/api/poll?after=ID` | — | État à jour + notifications plus récentes que `ID` |
 | GET | `/api/health` | — | Santé du serveur |
 
 ---
 
-## 6. Mise en ligne
+## 6. Mise en ligne sur Vercel
 
-Le jeu a besoin d'un **serveur Node.js qui tourne en continu** (flux temps réel + fichier SQLite). Hébergements adaptés : **Render**, **Railway**, **Fly.io** (avec un volume persistant pour `data/`) ou un VPS.
+Le projet est prêt pour Vercel : les fichiers de `public/` sont servis par le CDN, et toutes les routes `/api/*` passent par la fonction `api/index.js`.
 
-- Commande de démarrage : `npm start` · Variables : `PORT` (fourni par l'hébergeur), `NODE_ENV=production` (active le cache des fichiers statiques), `DB_PATH` (emplacement de la base, à placer sur le volume persistant).
-- ⚠️ **Vercel n'est pas adapté tel quel** : ses fonctions serverless n'ont pas de disque persistant (la base SQLite serait perdue) et coupent les connexions longues (SSE). Pour Vercel, il faudrait remplacer SQLite par une base hébergée (PostgreSQL : Neon, Supabase…) — seul `server/db.js` est concerné, car tout le reste passe par ses requêtes.
+1. **Base de données** — Le schéma `ardenval` est déjà créé dans le projet Supabase « Artisan Relance » (sinon, il est créé automatiquement au premier appel). Dans Supabase : bouton **Connect** → onglet **Transaction pooler** → copiez l'URI (port **6543**) et remplacez `[YOUR-PASSWORD]` par le mot de passe de la base.
+2. **Vercel** — *Add New… → Project* → importez le dépôt GitHub `ardenval`. Framework : **Other**. Ne changez rien d'autre.
+3. **Variable d'environnement** — avant de cliquer sur *Deploy* (ou ensuite dans *Settings → Environment Variables*, puis *Redeploy*) : `DATABASE_URL` = l'URI copiée à l'étape 1.
+4. Ouvrez l'URL fournie par Vercel : la première requête crée le compte demo et les 12 rivaux. Vérification : `https://votre-url/api/health` doit afficher `"db":"postgres"`.
+
+Sans `DATABASE_URL`, la fonction refuse de démarrer avec un message explicite (sur Vercel, un fichier SQLite serait effacé à chaque redémarrage).
+
+Le jeu fonctionne aussi sur n'importe quel hébergeur Node classique (Render, Railway, VPS) : `npm start`, avec ou sans `DATABASE_URL`.
 
 ---
 
@@ -187,9 +203,9 @@ Le jeu a besoin d'un **serveur Node.js qui tourne en continu** (flux temps réel
 
 | Je veux… | Fichier |
 |---|---|
-| Changer coûts, productions, durées, niveaux max | `shared/gameData.js` (`BUILDINGS`, `UNITS`) |
-| Rendre le jeu plus rapide / plus lent | `shared/gameData.js` → `GAME` et `baseTime` |
-| Ajouter une quête ou un succès | `shared/gameData.js` → `MAIN_QUESTS`, `DAILY_QUEST_POOL`, `ACHIEVEMENTS` |
+| Changer coûts, productions, durées, niveaux max | `public/shared/gameData.js` (`BUILDINGS`, `UNITS`) |
+| Rendre le jeu plus rapide / plus lent | `public/shared/gameData.js` → `GAME` et `baseTime` |
+| Ajouter une quête ou un succès | `public/shared/gameData.js` → `MAIN_QUESTS`, `DAILY_QUEST_POOL`, `ACHIEVEMENTS` |
 | Ajouter un événement aléatoire | `RANDOM_EVENTS` + un `case` dans `server/services/events.js` |
 | Modifier l'équilibre des combats | `server/services/combat.js` |
 | Changer les couleurs / polices | variables `:root` de `public/css/style.css` |

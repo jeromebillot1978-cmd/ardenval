@@ -11,10 +11,11 @@
   },
   "license": "MIT",
   "dependencies": {
-    "express": "^4.22.3"
+    "express": "^4.22.3",
+    "pg": "^8.23.1"
   },
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": "22.x"
   }
 }

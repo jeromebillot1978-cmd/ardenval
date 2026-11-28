@@ -12,8 +12,8 @@
  *  Le combat s'arrête dès qu'une armée est anéantie (ou après 8 manches).
  * ============================================================================
  */
-import { UNITS, ENEMY_UNITS } from '../../shared/gameData.js';
-import { unitStats, stackPower } from '../../shared/rules.js';
+import { UNITS, ENEMY_UNITS } from '../../public/shared/gameData.js';
+import { unitStats, stackPower } from '../../public/shared/rules.js';
 import { jitter } from '../utils/rng.js';
 
 const MAX_ROUNDS = 8;

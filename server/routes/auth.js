@@ -8,13 +8,15 @@
  */
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { q } from '../db.js';
+import { tx } from '../db.js';
+import * as repo from '../repo.js';
 import { createPlayer, hashPassword, verifyPassword, newToken, validUsername } from '../services/accounts.js';
 import { readPlayer, requireAuth } from '../middleware/auth.js';
+import { ah } from '../utils/async.js';
 
 const router = Router();
 
-/** Limiteur simple anti brute-force : 20 tentatives / 5 min / IP. */
+/** Limiteur simple anti brute-force : 20 tentatives / 5 min / IP (par instance). */
 const attempts = new Map();
 function rateLimit(req, res, next) {
   const key = req.ip;
@@ -29,46 +31,56 @@ function rateLimit(req, res, next) {
 
 const publicPlayer = (p) => ({ id: p.id, username: p.username, isGuest: !!p.is_guest });
 
-router.post('/guest', rateLimit, (req, res) => {
-  let username;
-  do { username = `Seigneur-${crypto.randomInt(1000, 99999)}`; } while (q.playerByName.get(username));
-  const { id, token } = createPlayer({ username, isGuest: true });
-  res.json({ token, player: publicPlayer(q.playerById.get(id)) });
-});
+router.post('/guest', rateLimit, ah(async (req, res) => {
+  const out = await tx(async (db) => {
+    let username;
+    do { username = `Seigneur-${crypto.randomInt(1000, 99999)}`; } while (await repo.playerByName(db, username));
+    const { id, token } = await createPlayer(db, { username, isGuest: true });
+    return { token, player: publicPlayer(await repo.playerById(db, id)) };
+  });
+  res.json(out);
+}));
 
-router.post('/register', rateLimit, (req, res) => {
+router.post('/register', rateLimit, ah(async (req, res) => {
   const { username, password, kingdomName } = req.body || {};
   if (!validUsername(username)) return res.status(400).json({ error: 'Nom : 3 à 20 caractères (lettres, chiffres, espace, - ou _).' });
   if (typeof password !== 'string' || password.length < 4) return res.status(400).json({ error: 'Mot de passe : 4 caractères minimum.' });
   const name = username.trim();
-  if (q.playerByName.get(name)) return res.status(409).json({ error: 'Ce nom est déjà pris.' });
+  const kName = kingdomName ? String(kingdomName).trim().slice(0, 40) : null;
+  const current = await readPlayer(req);
 
-  // Un invité connecté conserve son royaume en créant son compte.
-  const current = readPlayer(req);
-  if (current && current.is_guest) {
-    q.upgradeGuest.run(name, hashPassword(password), current.id);
-    if (kingdomName) q.renameKingdom.run(String(kingdomName).slice(0, 40), current.id);
-    return res.json({ token: current.token, player: publicPlayer(q.playerById.get(current.id)) });
-  }
-  const { id, token } = createPlayer({ username: name, password, kingdomName: kingdomName ? String(kingdomName).slice(0, 40) : null });
-  res.json({ token, player: publicPlayer(q.playerById.get(id)) });
-});
+  const out = await tx(async (db) => {
+    if (await repo.playerByName(db, name)) return { status: 409, body: { error: 'Ce nom est déjà pris.' } };
+    // Un invité connecté conserve son royaume en créant son compte.
+    if (current && current.is_guest) {
+      await repo.upgradeGuest(db, name, hashPassword(password), current.id);
+      if (kName) await repo.renameKingdom(db, current.id, kName);
+      return { body: { token: current.token, player: publicPlayer(await repo.playerById(db, current.id)) } };
+    }
+    const { id, token } = await createPlayer(db, { username: name, password, kingdomName: kName });
+    return { body: { token, player: publicPlayer(await repo.playerById(db, id)) } };
+  });
+  res.status(out.status || 200).json(out.body);
+}));
 
-router.post('/login', rateLimit, (req, res) => {
+router.post('/login', rateLimit, ah(async (req, res) => {
   const { username, password } = req.body || {};
-  const p = typeof username === 'string' ? q.playerByName.get(username.trim()) : null;
-  if (!p || p.is_bot || !verifyPassword(String(password || ''), p.pass_hash)) {
-    return res.status(401).json({ error: 'Identifiants incorrects.' });
-  }
-  const token = newToken();
-  q.setToken.run(token, p.id);
-  res.json({ token, player: publicPlayer(p) });
-});
+  const out = await tx(async (db) => {
+    const p = typeof username === 'string' ? await repo.playerByName(db, username.trim()) : null;
+    if (!p || p.is_bot || !verifyPassword(String(password || ''), p.pass_hash)) return null;
+    const token = newToken();
+    await repo.setToken(db, token, p.id);
+    return { token, player: publicPlayer(p) };
+  });
+  if (!out) return res.status(401).json({ error: 'Identifiants incorrects.' });
+  res.json(out);
+}));
 
-router.post('/logout', requireAuth, (req, res) => {
-  if (!req.player.is_guest) q.setToken.run(null, req.player.id); // un invité garderait sinon son royaume orphelin
+router.post('/logout', requireAuth, ah(async (req, res) => {
+  // Un invité garde son jeton : sinon son royaume deviendrait inaccessible.
+  if (!req.player.is_guest) await tx((db) => repo.setToken(db, null, req.player.id));
   res.json({ ok: true });
-});
+}));
 
 router.get('/me', requireAuth, (req, res) => res.json({ player: publicPlayer(req.player) }));
 

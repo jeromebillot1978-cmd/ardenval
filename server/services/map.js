@@ -9,8 +9,8 @@
  *  Le tableau `explored` (0/1) mémorise les cases découvertes.
  * ============================================================================
  */
-import { GAME } from '../../shared/gameData.js';
-import { distanceFromCastle, villageArmy } from '../../shared/rules.js';
+import { GAME } from '../../public/shared/gameData.js';
+import { distanceFromCastle, villageArmy } from '../../public/shared/rules.js';
 import { mulberry32, randInt, weightedPick } from '../utils/rng.js';
 
 const N = GAME.mapSize;

@@ -1,51 +1,66 @@
 /**
  * Routes « sociales » et d'information :
+ *  GET  /api/poll?after=ID        état à jour + nouvelles notifications (suivi en direct)
  *  GET  /api/leaderboard          classement des joueurs
  *  GET  /api/reports              rapports de bataille
  *  GET  /api/notifications        historique des notifications
  *  POST /api/notifications/read   tout marquer comme lu
- *  GET  /api/stream               flux temps réel (SSE)
  */
 import { Router } from 'express';
-import { q } from '../db.js';
+import { tx } from '../db.js';
+import * as repo from '../repo.js';
 import { requireAuth } from '../middleware/auth.js';
-import { addClient } from '../services/notifier.js';
+import { withKingdom } from '../services/kingdomStore.js';
+import { evolveBots } from '../seed.js';
+import { ah } from '../utils/async.js';
 
 const router = Router();
+router.use(requireAuth);
 
-router.get('/leaderboard', requireAuth, (req, res) => {
-  const rows = q.leaderboard.all(50).map((r, i) => ({
-    rank: i + 1, name: r.name, username: r.username, score: r.score, isBot: !!r.is_bot, me: r.player_id === req.player.id,
+/**
+ * Suivi « temps réel » compatible serverless : le navigateur interroge cette
+ * route toutes les quelques secondes. Elle fait avancer le royaume (événements,
+ * raids, fins de chantier) et renvoie les notifications créées depuis `after`.
+ */
+router.get('/poll', ah(async (req, res) => {
+  const after = Math.max(0, Number(req.query.after) || 0);
+  const { state } = await withKingdom(req.player.id);
+  const out = await tx(async (db) => ({
+    notifications: after ? await repo.notifsAfter(db, req.player.id, after) : [],
+    lastId: await repo.lastNotifId(db, req.player.id),
+    unread: await repo.unreadCount(db, req.player.id),
   }));
-  const { rank } = q.rankOf.get(req.player.id);
-  const { n } = q.countKingdoms.get();
-  res.json({ rows, myRank: rank, total: n });
-});
+  res.json({ state, ...out });
+}));
 
-router.get('/reports', requireAuth, (req, res) => {
-  const rows = q.reportsByPlayer.all(req.player.id, 30).map((r) => ({ ...r, data: JSON.parse(r.data) }));
-  res.json({ reports: rows });
-});
+router.get('/leaderboard', ah(async (req, res) => {
+  await evolveBots();
+  const out = await tx(async (db) => ({
+    rows: (await repo.leaderboard(db, 50)).map((r, i) => ({
+      rank: i + 1, name: r.name, username: r.username, score: r.score, isBot: !!r.is_bot, me: r.player_id === req.player.id,
+    })),
+    myRank: await repo.rankOf(db, req.player.id),
+    total: await repo.countKingdoms(db),
+  }));
+  res.json(out);
+}));
 
-router.get('/notifications', requireAuth, (req, res) => {
-  res.json({ notifications: q.notifsByPlayer.all(req.player.id, 60), unread: q.unreadCount.get(req.player.id).n });
-});
+router.get('/reports', ah(async (req, res) => {
+  const rows = await tx((db) => repo.reportsByPlayer(db, req.player.id, 30));
+  res.json({ reports: rows.map((r) => ({ ...r, data: JSON.parse(r.data) })) });
+}));
 
-router.post('/notifications/read', requireAuth, (req, res) => {
-  q.markRead.run(req.player.id);
+router.get('/notifications', ah(async (req, res) => {
+  const out = await tx(async (db) => ({
+    notifications: await repo.notifsByPlayer(db, req.player.id, 60),
+    unread: await repo.unreadCount(db, req.player.id),
+  }));
+  res.json(out);
+}));
+
+router.post('/notifications/read', ah(async (req, res) => {
+  await tx((db) => repo.markRead(db, req.player.id));
   res.json({ ok: true });
-});
-
-router.get('/stream', requireAuth, (req, res) => {
-  res.set({
-    'Content-Type': 'text/event-stream',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    'X-Accel-Buffering': 'no',
-  });
-  res.flushHeaders();
-  res.write(`event: hello\ndata: {"ok":true}\n\n`);
-  addClient(req.player.id, res);
-});
+}));
 
 export default router;

@@ -3,21 +3,21 @@
  *  Persistance des royaumes (chargement → mise à jour → action → sauvegarde)
  * ============================================================================
  *  withKingdom() est le point d'entrée unique de toute modification :
- *   1. charge l'état depuis SQLite,
+ *   1. charge l'état et VERROUILLE la ligne (SELECT … FOR UPDATE),
  *   2. rattrape le temps écoulé (engine.update),
  *   3. exécute l'action demandée,
  *   4. vérifie quêtes et succès,
- *   5. sauvegarde (transaction) puis émet notifications et rapports.
- *  node:sqlite étant synchrone, chaque appel est atomique : pas de
- *  conflit possible entre deux requêtes simultanées d'un même joueur.
+ *   5. sauvegarde l'état, les rapports et les notifications,
+ *  le tout dans UNE transaction : une action refusée ne modifie rien, et deux
+ *  requêtes simultanées d'un même joueur s'exécutent l'une après l'autre.
  * ============================================================================
  */
-import { q, transaction } from '../db.js';
-import { computeScore } from '../../shared/rules.js';
+import { tx } from '../db.js';
+import * as repo from '../repo.js';
+import { computeScore } from '../../public/shared/rules.js';
 import { update } from './engine.js';
 import { checkAchievements, checkMainQuestReady } from './quests.js';
 import { publicState } from './view.js';
-import { notify, push } from './notifier.js';
 import { GameError } from '../utils/errors.js';
 
 /** Contexte d'exécution : collecte notifications et rapports. */
@@ -28,44 +28,37 @@ function makeCtx() {
   return ctx;
 }
 
-/** Charge l'état brut d'un royaume. */
-export function loadState(playerId) {
-  const row = q.kingdomByPlayer.get(playerId);
+/** Charge l'état brut d'un royaume (avec verrou). */
+export async function loadState(db, playerId) {
+  const row = await repo.kingdomForUpdate(db, playerId);
   if (!row) throw new GameError('Royaume introuvable.', 404);
   return JSON.parse(row.state);
 }
 
 /** Sauvegarde l'état brut d'un royaume (et son score indexé). */
-export function saveState(playerId, state, now = Date.now()) {
-  q.saveKingdom.run(JSON.stringify(state), computeScore(state), now, playerId);
+export function saveState(db, playerId, state, now = Date.now()) {
+  return repo.saveKingdom(db, playerId, JSON.stringify(state), computeScore(state), now);
 }
 
 /**
- * Exécute `action(state, ctx, now)` sur le royaume d'un joueur.
- * @returns { state: vue publique, result: valeur renvoyée par l'action, events: nb de notifications }
+ * Exécute `action(state, ctx, now, db)` sur le royaume d'un joueur.
+ * @returns { state: vue publique, result: valeur renvoyée par l'action }
  */
-export function withKingdom(playerId, action = null) {
+export async function withKingdom(playerId, action = null) {
   const now = Date.now();
   const ctx = makeCtx();
-  let state;
-  let result = null;
-
-  transaction(() => {
-    state = loadState(playerId);
+  return tx(async (db) => {
+    const state = await loadState(db, playerId);
     update(state, now, ctx, playerId);
-    if (action) result = action(state, ctx, now);
+    const result = action ? await action(state, ctx, now, db) : null;
     checkMainQuestReady(state, ctx);
     checkAchievements(state, ctx);
-    saveState(playerId, state, now);
-    for (const r of ctx.reports) {
-      q.insertReport.run(playerId, r.kind, r.title, JSON.stringify(r.data), now);
-    }
-    if (ctx.reports.length) q.pruneReports.run(playerId, playerId);
+    await saveState(db, playerId, state, now);
+    for (const r of ctx.reports) await repo.insertReport(db, playerId, r.kind, r.title, JSON.stringify(r.data), now);
+    for (const n of ctx.notes) await repo.insertNotif(db, playerId, n.type, n.title, n.message, now);
+    // Ménage occasionnel des historiques.
+    if (ctx.reports.length) await repo.pruneReports(db, playerId);
+    if (ctx.notes.length && Math.random() < 0.1) await repo.pruneNotifs(db, playerId);
+    return { state: publicState(state, now), result };
   });
-
-  // Après validation de la transaction : diffusion en temps réel.
-  for (const n of ctx.notes) notify(playerId, n.type, n.title, n.message);
-  if (ctx.reports.length) push(playerId, 'report', { count: ctx.reports.length });
-
-  return { state: publicState(state, now), result, events: ctx.notes.length };
 }

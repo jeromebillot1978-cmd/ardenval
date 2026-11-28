@@ -15,11 +15,11 @@
  */
 import {
   GAME, RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, RESOURCE_VALUE, RESOURCE_INFO, UNIT_ORDER,
-} from '../../shared/gameData.js';
+} from '../../public/shared/gameData.js';
 import {
   buildingCost, buildingTime, productionRates, storageCap, popCap, population, buildSlots,
   canAfford, marketEfficiency, unitUpgradeCost, exploreCost, formatDuration, maxAllowedLevel,
-} from '../../shared/rules.js';
+} from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
 import { generateMap, idx, inBounds, isFrontier, resourceReady, villageArmy } from './map.js';
 import { simulateBattle, playerSide, enemySide, applyLosses } from './combat.js';

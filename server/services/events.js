@@ -8,8 +8,8 @@
  *  tard, ce qui laisse au joueur le temps de recruter ou d'améliorer son mur.
  * ============================================================================
  */
-import { GAME, RANDOM_EVENTS, RESOURCES, RESOURCE_INFO } from '../../shared/gameData.js';
-import { armyPower, enemyPower, wallBonus, armyCount, popCap, population, storageCap } from '../../shared/rules.js';
+import { GAME, RANDOM_EVENTS, RESOURCES, RESOURCE_INFO } from '../../public/shared/gameData.js';
+import { armyPower, enemyPower, wallBonus, armyCount, popCap, population, storageCap } from '../../public/shared/rules.js';
 import { weightedPick, randInt } from '../utils/rng.js';
 import { campArmy } from './map.js';
 import { simulateBattle, playerSide, enemySide, applyLosses } from './combat.js';

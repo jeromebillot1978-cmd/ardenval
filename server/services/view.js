@@ -3,11 +3,11 @@
  * état brut + valeurs calculées (productions, capacités, progression des
  * quêtes, carte avec brouillard…). Le client n'a ainsi rien à deviner.
  */
-import { MAIN_QUESTS } from '../../shared/gameData.js';
+import { MAIN_QUESTS } from '../../public/shared/gameData.js';
 import {
   productionRates, storageCap, popCap, population, buildSlots, armyPower,
   computeScore, wallBonus, marketEfficiency,
-} from '../../shared/rules.js';
+} from '../../public/shared/rules.js';
 import { publicMap } from './map.js';
 import { mainQuestProgress, dailyView } from './quests.js';
 

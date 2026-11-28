@@ -10,7 +10,7 @@ const STEPS = [
   { target: '[data-view="quests"]', title: 'Quêtes', text: 'Suivez la quête principale pour être guidé pas à pas et gagner de belles récompenses. Trois quêtes du jour sont renouvelées chaque matin.' },
   { target: '[data-view="army"]', title: 'Armée', text: 'Construisez la Caserne pour recruter Paysans, Archers, Épéistes puis Chevaliers. La forge améliore leurs statistiques.' },
   { target: '[data-view="map"]', title: 'La carte', text: 'Explorez la brume case par case : gisements à collecter, villages à rallier, ruines à fouiller et camps de brigands à détruire.' },
-  { target: '#btn-bell', title: 'Restez vigilant', text: 'Événements aléatoires, raids ennemis, constructions terminées : tout arrive ici en temps réel. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
+  { target: '#btn-bell', title: 'Restez vigilant', text: 'Événements aléatoires, raids ennemis, constructions terminées : tout arrive ici en direct. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
   { title: 'À vous de régner !', text: 'Votre partie est sauvegardée automatiquement sur le serveur à chaque action. Première mission : améliorez la Scierie au niveau 2. Bonne conquête !' },
 ];
 

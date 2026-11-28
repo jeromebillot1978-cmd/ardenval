@@ -3,9 +3,9 @@
  * création d'un joueur et de son royaume.
  */
 import crypto from 'node:crypto';
-import { q, transaction } from '../db.js';
+import * as repo from '../repo.js';
 import { createKingdom } from './engine.js';
-import { computeScore } from '../../shared/rules.js';
+import { computeScore } from '../../public/shared/rules.js';
 import { hashString } from '../utils/rng.js';
 
 /** Hache un mot de passe : "sel:empreinte" (scrypt, résistant au brute-force). */
@@ -23,21 +23,20 @@ export function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
 }
 
-/** Nouveau jeton de session aléatoire. */
+/** Nouveau jeton de session aléatoire (192 bits). */
 export const newToken = () => crypto.randomBytes(24).toString('hex');
 
-/** Crée un joueur et son royaume dans une transaction. Retourne { id, token }. */
-export function createPlayer({ username, password = null, isGuest = false, isBot = false, kingdomName = null }) {
+/** Crée un joueur et son royaume (dans la transaction `db`). Retourne { id, token }. */
+export async function createPlayer(db, { username, password = null, isGuest = false, isBot = false, kingdomName = null }) {
   const now = Date.now();
   const token = isBot ? null : newToken();
-  return transaction(() => {
-    const info = q.insertPlayer.run(username, password ? hashPassword(password) : null, token, isGuest ? 1 : 0, isBot ? 1 : 0, now);
-    const id = Number(info.lastInsertRowid);
-    const name = kingdomName || `Royaume de ${username}`;
-    const state = createKingdom(id, name, hashString(`${username}:${now}:${Math.random()}`), now);
-    q.insertKingdom.run(id, name, JSON.stringify(state), computeScore(state), now);
-    return { id, token };
+  const id = await repo.insertPlayer(db, {
+    username, passHash: password ? hashPassword(password) : null, token, isGuest, isBot, createdAt: now,
   });
+  const name = kingdomName || `Royaume de ${username}`;
+  const state = createKingdom(id, name, hashString(`${username}:${now}:${Math.random()}`), now);
+  await repo.insertKingdom(db, id, name, JSON.stringify(state), computeScore(state), now);
+  return { id, token };
 }
 
 /** Validation d'un nom d'utilisateur (lettres, chiffres, espaces, - et _). */

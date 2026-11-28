@@ -3,7 +3,7 @@
  *  Quêtes principales, quêtes quotidiennes et succès
  * ============================================================================
  */
-import { MAIN_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES } from '../../shared/gameData.js';
+import { MAIN_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES } from '../../public/shared/gameData.js';
 import { mulberry32, hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
 

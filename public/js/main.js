@@ -6,7 +6,7 @@
  *  - Rendu des vues et délégation des clics (data-action)
  *  - Barre de ressources animée (interpolation locale, 4 fois par seconde)
  *  - Minuteur global : comptes à rebours, barres de chantier, coûts payables
- *  - Notifications temps réel (EventSource / SSE) et synchronisation périodique
+ *  - Suivi en direct par interrogation régulière (/api/poll, compatible Vercel)
  * ============================================================================
  */
 import { RESOURCES, RESOURCE_INFO, ENEMY_UNITS } from '/shared/gameData.js';
@@ -29,7 +29,6 @@ const VIEWS = { kingdom, army, map, quests, market, reports, achievements, ranki
 const STATIC_VIEWS = new Set(['reports', 'ranking']);
 
 const $ = (s) => document.querySelector(s);
-let sse = null;
 let busy = false;
 let lastRefresh = 0;
 let timers = [];
@@ -59,6 +58,7 @@ const ctx = {
       if (successMsg) toast('success', successMsg);
       if (showMessage && out.result?.message) toast('success', 'Carte', out.result.message);
       if (out.result?.battle) reports.invalidate();
+      setTimeout(() => poll(), 150); // affiche tout de suite les notifications liées à l'action
       return out;
     } catch (e) {
       toast('error', 'Action impossible', e.message);
@@ -124,11 +124,11 @@ async function enterGame(player) {
   buildResbar();
   renderChrome();
   navigate(store.view, true);
-  connectStream();
-  loadUnread();
+  await poll(true); // mémorise la dernière notification sans la rejouer
   timers.push(setInterval(updateResbar, 250));
   timers.push(setInterval(tickTimers, 1000));
-  timers.push(setInterval(() => refresh(), 30000)); // synchronisation / sauvegarde périodique
+  // Suivi en direct : toutes les 6 s quand l'onglet est visible.
+  timers.push(setInterval(() => { if (!document.hidden) poll(); }, 6000));
   hideLoader();
   if (!state.tutorialDone) setTimeout(runTutorial, 400);
 }
@@ -136,17 +136,11 @@ async function enterGame(player) {
 function stopGame() {
   timers.forEach(clearInterval);
   timers = [];
-  if (sse) { sse.close(); sse = null; }
 }
 
 /** Récupère l'état complet depuis le serveur. */
-async function refresh() {
-  if (!auth.token) return;
-  lastRefresh = Date.now();
-  try {
-    const { state } = await get('/game/state');
-    store.setGame(state);
-  } catch { /* hors-ligne : on réessaiera */ }
+function refresh() {
+  return poll();
 }
 
 function hideLoader() {
@@ -291,29 +285,42 @@ function tickTimers(allowRefresh = true) {
 }
 
 /* ========================================================================== */
-/*  Temps réel (SSE)                                                          */
+/*  Suivi en direct (interrogation régulière, compatible Vercel)              */
 /* ========================================================================== */
-function connectStream() {
-  if (sse) sse.close();
-  sse = new EventSource(`/api/stream?token=${encodeURIComponent(auth.token)}`);
-  sse.addEventListener('notification', (e) => {
-    const n = JSON.parse(e.data);
-    toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
-    store.unread += 1;
+let lastNotifId = 0;
+let polling = false;
+
+/**
+ * Interroge le serveur : il fait avancer le royaume (événements, raids,
+ * chantiers) et renvoie l'état à jour + les notifications apparues depuis
+ * la dernière fois, affichées aussitôt en toasts.
+ */
+async function poll(silent = false) {
+  if (!auth.token || polling) return;
+  polling = true;
+  lastRefresh = Date.now();
+  try {
+    const out = await get(`/poll?after=${lastNotifId}`);
+    // Ignore une réponse plus ancienne que l'état déjà affiché (action entre-temps).
+    if (!store.game || out.state.serverTime >= store.game.serverTime) store.setGame(out.state);
+    store.unread = out.unread;
+    if (lastNotifId && !silent) {
+      for (const n of out.notifications) toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
+      if (!$('#drawer').hidden) out.notifications.forEach(prependNotif);
+      if (out.notifications.length) {
+        reports.invalidate();
+        if (store.view === 'reports') reports.load(ctx);
+      }
+    }
+    lastNotifId = Math.max(lastNotifId, out.lastId);
     renderUnread();
-    if (!$('#drawer').hidden) prependNotif(n);
-  });
-  sse.addEventListener('state-changed', () => refresh());
-  sse.addEventListener('report', () => { reports.invalidate(); if (store.view === 'reports') reports.load(ctx); });
-  // EventSource se reconnecte tout seul en cas de coupure.
+  } catch { /* hors-ligne : nouvel essai au prochain cycle */ }
+  polling = false;
 }
 
 /* ========================================================================== */
 /*  Notifications (tiroir)                                                    */
 /* ========================================================================== */
-async function loadUnread() {
-  try { store.unread = (await get('/notifications')).unread; renderUnread(); } catch { /* ignoré */ }
-}
 function renderUnread() {
   const b = $('#unread');
   b.hidden = store.unread <= 0;
@@ -440,7 +447,7 @@ function bindGlobal() {
     if (e.key === 'Escape') { closeModal(); $('#drawer').hidden = true; }
   });
   // Retour sur l'onglet : synchronisation immédiate.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && store.game) refresh(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && store.game) poll(); });
   window.addEventListener('session-expired', () => { auth.token = null; showAuth(); });
 }
 
