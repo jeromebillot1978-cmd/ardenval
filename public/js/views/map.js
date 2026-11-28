@@ -15,6 +15,7 @@ import { ABILITIES } from '/shared/content/enemies.js';
 import { exploreCost, unitStats, stackPower, distanceFromCastle, formatDuration, heroStats, heroAura, mapCenter } from '/shared/rules.js';
 import { fmt, short, costHTML, need, openModal, closeModal, esc, rewardHTML } from '../ui.js';
 import { battleHTML } from './reports.js';
+import { startActionRun } from '../action/index.js';
 
 /* ------------------------------- État local ------------------------------ */
 let sel = null;                              // case sélectionnée { x, y }
@@ -300,6 +301,10 @@ function panelHTML(g, res) {
     return `<dl class="kv"><dt>Puissance ennemie</dt><dd class="bad">${fmt(power)}</dd><dt>Votre puissance</dt><dd>${fmt(mine)}</dd><dt>Estimation</dt><dd class="${cls}">${label}</dd></dl>`;
   };
   const attackBtn = (label, mode = 'attack') => `<button class="btn btn-danger" data-action="attack-modal" data-mode="${mode}">⚔️ ${label}</button>`;
+  const actionBtn = () => (g.hero.woundedFor
+    ? `<button class="btn" disabled>🩹 Héros blessé (${formatDuration(g.hero.woundedFor)})</button>`
+    : `<button class="btn btn-gold action-btn" data-action="action-mode">🎮 Jouer en mode action</button>`);
+  const actionHint = '<p class="muted" style="font-size:.82rem;margin:.2rem 0">Mode action : votre héros explore seul le lieu en vue de côté (courir, sauter, frapper). Aucune perte de soldats ; en cas d’échec, le héros est blessé 3 min.</p>';
 
   switch (p.t) {
     case 'castle':
@@ -322,11 +327,11 @@ function panelHTML(g, res) {
       const rooms = p.floors.map((f, k) => `<div class="room ${f.cleared ? 'cleared' : ''}"><b>Salle ${k + 1}</b> ${f.cleared ? '<span class="ok">✔ vaincue</span>' : `<span class="muted">puissance ${fmt(f.power)}</span>`}<div>${f.cleared ? '' : armyList(f.army)}</div></div>`).join('');
       const remaining = p.floors.filter((f) => !f.cleared).reduce((a, f) => a + f.power, 0);
       return `${head(esc(p.name))}<p class="muted">${info.desc} Vos survivants enchaînent les salles ; une défaite vous fait ressortir, mais les salles vaincues le restent.</p>
-        <div class="rooms">${rooms}</div>${danger(remaining * 0.75)}${attackBtn('Entrer dans le donjon')}`;
+        <div class="rooms">${rooms}</div>${danger(remaining * 0.75)}<div class="row">${actionBtn()}${attackBtn('Bataille automatique')}</div>${actionHint}`;
     }
     case 'enemy':
       if (p.done) return `${head(esc(p.name))}<p class="ok">🏳️ Votre vassal : il vous verse ${p.tribute} or/min.</p>`;
-      return `${head(esc(p.name))}<p class="muted">${info.desc} Tribut une fois soumis : <b>+${p.tribute} 🪙/min</b>.</p><p>${armyList(p.army)}</p>${danger(p.power)}${attackBtn('Assiéger le château')}`;
+      return `${head(esc(p.name))}<p class="muted">${info.desc} Tribut une fois soumis : <b>+${p.tribute} 🪙/min</b>.</p><p>${armyList(p.army)}</p>${danger(p.power)}<div class="row">${actionBtn()}${attackBtn('Assiéger avec l’armée')}</div>${actionHint}`;
     case 'boss': {
       const b = p.boss;
       if (p.done) return `${head(esc(b.name))}<p class="ok">💀 La créature a été terrassée.</p>`;
@@ -336,12 +341,13 @@ function panelHTML(g, res) {
         <dl class="kv"><dt>Attaque</dt><dd>${fmt(b.atk)}</dd><dt>Défense</dt><dd>${fmt(b.def)}</dd></dl>
         <ul class="abilities">${abil}</ul>
         ${Object.keys(p.army || {}).length ? `<p>Escorte : ${armyList(p.army)}</p>` : ''}
-        ${danger(p.power)}<p class="muted" style="font-size:.85rem">Récompense : butin légendaire et une relique unique.</p>${attackBtn('Affronter le boss')}`;
+        ${danger(p.power)}<p class="muted" style="font-size:.85rem">Récompense : butin légendaire et une relique unique.</p><div class="row">${actionBtn()}${attackBtn('Bataille avec l’armée')}</div>${actionHint}`;
     }
     case 'ruins': {
       if (p.done) return `${head('Ruines fouillées')}<p class="muted">Il ne reste que des pierres.</p>`;
       const cost = { food: Math.round(25 * Math.pow(1.13, p.lvl - 1) * 0.6), gold: Math.round(8 * Math.pow(1.13, p.lvl - 1) * 0.6) };
-      return `${head(info.name)}<p class="muted">${info.desc} 55 % trésor, 30 % embuscade (votre armée sert d’escorte), 15 % rien.</p>${costHTML(cost, res)}<button class="btn btn-gold" data-action="search" ${need(cost)}>🔦 Fouiller</button>`;
+      return `${head(info.name)}<p class="muted">${info.desc} Fouille rapide : 55 % trésor, 30 % embuscade, 15 % rien. En mode action, le trésor est garanti si votre héros atteint le fond des ruines.</p>${costHTML(cost, res)}
+        <div class="row">${g.hero.woundedFor ? actionBtn() : `<button class="btn btn-gold action-btn" data-action="action-mode" ${need(cost)}>🎮 Explorer en mode action</button>`}<button class="btn" data-action="search" ${need(cost)}>🔦 Fouille rapide</button></div>`;
     }
     case 'village': {
       if (p.done) return `${head('Village')}<p class="ok">${p.status === 'allied' ? '🤝 Allié : +4 % d’or et population.' : '🏳️ Annexé : +3 % de production.'}</p>`;
@@ -582,4 +588,29 @@ export const actions = {
     if (out?.result?.battle) showBattle(out.result.battle, ctx);
   },
   'attack-modal': (el, ctx) => attackModal(el.dataset.mode, ctx),
+  'action-mode': (el, ctx) => playAction(ctx),
 };
+
+/** Lance un niveau d'action puis envoie le résultat au serveur. */
+async function playAction(ctx) {
+  const { x, y } = sel;
+  const out = await ctx.act('/game/map-action', { x, y, action: 'action-start' });
+  const run = out?.result?.run;
+  if (!run) return;
+  ctx.pausePolling?.(true);
+  startActionRun(run, async (res) => {
+    ctx.pausePolling?.(false);
+    const end = await ctx.act('/game/map-action', { x, y, action: 'action-end', payload: { runId: run.id, ...res } });
+    const r = end?.result;
+    if (!r) return;
+    const loot = r.loot;
+    openModal(`
+      <div class="action-result ${r.won ? 'win' : 'loss'}">
+        <div class="big-icon">${r.won ? '🏆' : res.retreat ? '🏳️' : '💀'}</div>
+        <h2>${r.won ? 'Victoire !' : res.retreat ? 'Retraite' : 'Votre héros est tombé'}</h2>
+        <p class="muted">${esc(run.name)} · ${res.kills} ennemis vaincus · ${res.time} s</p>
+        ${r.won ? `<p>Butin : ${rewardHTML(loot)} <span class="pill">✨ ${fmt(r.xp)} XP</span>${loot.relic ? ' <span class="pill gold">🏺 Relique !</span>' : ''}</p>` : `<p>${res.retreat ? 'Vous pourrez revenir quand vous voulez.' : 'Votre héros doit se reposer 3 minutes. Les ennemis vaincus reviendront, mais les blessures d’un boss restent.'}</p>`}
+        <div class="row" style="justify-content:center"><button class="btn btn-primary" data-close>Continuer</button></div>
+      </div>`, (root) => root.querySelector('[data-close]').addEventListener('click', closeModal));
+  });
+}

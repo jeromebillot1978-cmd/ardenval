@@ -179,6 +179,28 @@ test('boss : une grande armée l’emporte et gagne une relique', async () => {
   assert.equal(r.data.state.stats.bossesKilled, 1);
 });
 
+test('mode action : session unique, durée minimale, récompense', async () => {
+  await boost((s) => { s.hero.woundedUntil = 0; });
+  const dun = await findPoi('enemy');
+  let r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'action-start' });
+  assert.equal(r.status, 200);
+  const run = r.data.result.run;
+  assert.ok(run.id && run.roster.length && run.hero.level);
+  // Trop rapide : refusé
+  r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'action-end', payload: { runId: run.id, won: true } });
+  assert.equal(r.status, 400);
+  // Nouvelle session, ancienne invalide ; on simule une partie de 60 s
+  r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'action-start' });
+  const run2 = r.data.result.run;
+  await boost((s) => { s.map.tiles[dun.i].run.at -= 60000; });
+  r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'action-end', payload: { runId: run2.id, won: true, kills: 12, gold: 999999 } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.result.won, true);
+  assert.ok(r.data.state.stats.castlesConquered >= 1);
+  r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'action-end', payload: { runId: run2.id, won: true } });
+  assert.equal(r.status, 400, 'pas de double validation');
+});
+
 test('les 25 événements aléatoires s’exécutent sans erreur', async () => {
   assert.equal(RANDOM_EVENTS.length, 25);
   const s = await loadState(playerId);

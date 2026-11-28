@@ -36,6 +36,11 @@ export function battleHTML(b, perspective = 'attacker') {
       <p>${RESOURCES.map((r) => `<span class="pill">${RESOURCE_INFO[r].icon} −${fmt(b.pillage[r])}</span>`).join(' ')}</p>`;
   }
   const won = b.winner === perspective;
+  if (b.mode === 'action') {
+    return `<div class="row"><span class="result-tag ${won ? 'win' : 'loss'}">${won ? 'VICTOIRE' : 'DÉFAITE'}</span><span class="pill">🎮 Mode action</span>${b.xp ? `<span class="pill">✨ +${fmt(b.xp)} XP</span>` : ''}</div>
+      <p>${esc(b.name || '')} — ${fmt(b.kills || 0)} ennemis vaincus en ${fmt(b.time || 0)} s${b.coins ? `, ${fmt(b.coins)} pièces ramassées` : ''}.</p>
+      ${b.loot ? `<p>Butin : ${rewardHTML(b.loot)}${b.loot.relic ? ' <span class="pill gold">🏺 Relique !</span>' : ''}</p>` : ''}`;
+  }
   const header = `
     <div class="row"><span class="result-tag ${won ? 'win' : 'loss'}">${won ? 'VICTOIRE' : 'DÉFAITE'}</span>
       ${b.wallBonus ? `<span class="pill">🧱 Mur : +${Math.round(b.wallBonus * 100)} % défense</span>` : ''}

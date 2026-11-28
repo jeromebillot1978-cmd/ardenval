@@ -10,7 +10,7 @@ const STEPS = [
   { target: '[data-building="sawmill"]', view: 'kingdom', title: 'Construire', text: 'Commencez par la Scierie, puis la Carrière. Les bâtiments ne peuvent dépasser l’Hôtel de ville que d’un niveau.' },
   { target: '[data-view="quests"]', title: 'Quêtes', text: '15 chapitres d’histoire, 10 quêtes secondaires aux récompenses uniques et 3 défis par jour. Une pastille dorée signale une récompense à réclamer.' },
   { target: '[data-view="army"]', title: 'Armée et héros', text: 'Recrutez paysans, archers, guerriers et cavaliers. Respectez le triangle tactique, et emmenez votre héros : son aura renforce toute l’armée.' },
-  { target: '[data-view="map"]', title: 'La grande carte', text: '41 × 41 cases dans la brume : mines, donjons, châteaux ennemis, royaumes alliés, boss légendaires et Pierres des énigmes. Le chiffre sur un lieu indique son niveau.' },
+  { target: '[data-view="map"]', title: 'La grande carte', text: '41 × 41 cases dans la brume : mines, donjons, châteaux ennemis, royaumes alliés, boss légendaires et Pierres des énigmes. Le chiffre sur un lieu indique son niveau. Ruines, donjons, châteaux et boss se jouent aussi en mode action : votre héros court, saute et frappe !' },
   { target: '#btn-bell', title: 'Restez vigilant', text: 'Festivals, catastrophes, marchands, raids : tout arrive ici. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
   { title: 'À vous de régner !', text: 'Votre partie est sauvegardée automatiquement. Première mission : améliorez la Scierie au niveau 2. Bonne conquête !' },
 ];

@@ -41,6 +41,8 @@ const ctx = {
   res: () => store.liveResources(),
   rerender: () => renderView(),
   tick: () => tickTimers(false),
+  /** Suspend le suivi en direct pendant un niveau d'action (fluidité). */
+  pausePolling: (v) => { pollPaused = v; },
   /** Petite fenêtre de saisie (renommer…). */
   prompt(title, value, onOk) {
     openModal(`<h2>${esc(title)}</h2><form id="pr-form" class="stack"><input id="pr-in" maxlength="40" value="${esc(value)}"/>
@@ -314,6 +316,7 @@ function tickTimers(allowRefresh = true) {
 /* ========================================================================== */
 let lastNotifId = 0;
 let polling = false;
+let pollPaused = false;
 
 /**
  * Interroge le serveur : il fait avancer le royaume (événements, raids,
@@ -321,7 +324,7 @@ let polling = false;
  * la dernière fois, affichées aussitôt en toasts.
  */
 async function poll(silent = false) {
-  if (!auth.token || polling) return;
+  if (!auth.token || polling || pollPaused) return;
   polling = true;
   lastRefresh = Date.now();
   try {

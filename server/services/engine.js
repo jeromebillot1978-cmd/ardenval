@@ -11,11 +11,11 @@
  * ============================================================================
  */
 import {
-  GAME, RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, RESOURCE_INFO, RESOURCE_VALUE, UNIT_ORDER, RELICS, HERO, BOSSES,
+  GAME, RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, RESOURCE_INFO, RESOURCE_VALUE, UNIT_ORDER, RELICS, HERO, BOSSES, ENEMIES,
 } from '../../public/shared/gameData.js';
 import {
   buildingCost, buildingTime, productionRates, storageCap, popCap, population, buildSlots,
-  canAfford, unitUpgradeCost, exploreCost, formatDuration, maxAllowedLevel, distanceFromCastle, mapCenter,
+  canAfford, unitUpgradeCost, exploreCost, formatDuration, maxAllowedLevel, distanceFromCastle, mapCenter, bonuses,
 } from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
 import { getWorld, idx, xy, inBounds, makeArmy, enemyTargetPower } from './worldgen.js';
@@ -391,6 +391,7 @@ export function mapAction(state, x, y, action, payload, now, ctx) {
   const p = world.poi.get(i);
   assert(p, 'Il n’y a rien à faire ici.');
   const ts = tileState(state, i);
+  if (action === 'action-start' || action === 'action-end') return actionMode(state, p, ts, i, action, payload, now, ctx, x, y);
 
   switch (`${p.t}:${action}`) {
     /* ---------------- Gisement */
@@ -616,6 +617,108 @@ export function mapAction(state, x, y, action, payload, now, ctx) {
 
     default: throw new GameError('Action impossible ici.');
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Mode action (niveaux de plateforme joués par le héros)                     */
+/* -------------------------------------------------------------------------- */
+/**
+ * Lieux jouables en action et durée minimale d'une partie valide (secondes).
+ * Le niveau est joué dans le navigateur ; le serveur ouvre une « session »
+ * à usage unique puis valide le résultat (durée plausible, une seule fois).
+ */
+export const ACTION_PLACES = {
+  ruins:   { min: 10, name: 'Ruines' },
+  dungeon: { min: 25, name: 'Donjon' },
+  enemy:   { min: 25, name: 'Château ennemi' },
+  boss:    { min: 12, name: 'Repaire' },
+};
+
+/** Ennemis possibles d'un niveau d'action (selon le lieu et le niveau). */
+function actionRoster(p) {
+  const where = p.t === 'boss' ? 'dungeon' : p.t;
+  const ids = Object.entries(ENEMIES).filter(([, e]) => e.where.includes(where) && p.lvl >= e.lvl[0] - 4 && p.lvl <= e.lvl[1] + 4).map(([id]) => id);
+  return ids.length ? ids : ['brigand', 'skeleton', 'wolf'];
+}
+
+function actionMode(state, p, ts, i, action, payload, now, ctx, x, y) {
+  const place = ACTION_PLACES[p.t];
+  assert(place, 'Ce lieu ne se joue pas en mode action.');
+  assert(!ts.done, 'Ce lieu est déjà conquis.');
+
+  if (action === 'action-start') {
+    assert(!(state.hero.woundedUntil > now), `Votre héros est blessé : encore ${formatDuration((state.hero.woundedUntil - now) / 1000)} de repos.`);
+    if (p.t === 'ruins' && !ts.paid) {
+      pay(state, { food: Math.round(25 * scale(p.lvl, 0.6)), gold: Math.round(8 * scale(p.lvl, 0.6)) });
+      ts.paid = true;
+    }
+    const bo = bonuses(state, now);
+    ts.run = { id: Math.random().toString(36).slice(2, 12), at: now };
+    return {
+      run: {
+        id: ts.run.id, kind: p.t, lvl: p.lvl, seed: (state.map.seed ^ (i * 2654435761) ^ (state.stats.actionRuns || 0) * 97) >>> 0,
+        name: p.name || p.boss?.name || place.name,
+        hero: { name: state.hero.name, level: state.level, atk: bo.atk || 0, def: bo.def || 0, hp: bo.hp || 0 },
+        roster: actionRoster(p),
+        boss: p.t === 'boss' ? { id: p.boss.id, name: p.boss.name, abilities: p.boss.abilities, minion: BOSSES[p.boss.id].minion, wounds: (ts.bossWounds || 0) / p.boss.hp } : null,
+      },
+    };
+  }
+
+  // ---- action-end : validation du résultat
+  assert(ts.run && payload?.runId === ts.run.id, 'Partie inconnue ou déjà terminée.');
+  const seconds = (now - ts.run.at) / 1000;
+  delete ts.run;
+  state.stats.actionRuns = (state.stats.actionRuns || 0) + 1;
+  const won = payload.won === true;
+  assert(!won || seconds >= place.min, 'Partie trop courte pour être validée.');
+  const time = Math.round(seconds);
+  const kills = Math.max(0, Math.min(500, Math.floor(Number(payload.kills) || 0)));
+
+  if (!won) {
+    if (!payload.retreat) state.hero.woundedUntil = now + HERO.woundSeconds * 1000;
+    bump(state, 'battlesLost');
+    if (p.t === 'boss' && Number(payload.bossDamage) > 0) {
+      // Les blessures infligées au boss restent (au plus 60 % de sa vie).
+      ts.bossWounds = Math.min(p.boss.hp * 0.6, (ts.bossWounds || 0) + p.boss.hp * Math.min(0.6, Number(payload.bossDamage)));
+    }
+    ctx.notify('danger', payload.retreat ? '🏳️ Retraite' : '💀 Votre héros est tombé',
+      payload.retreat ? `${state.hero.name} quitte les lieux sans dommage.` : `${state.hero.name} est blessé : 3 minutes de repos avant la prochaine expédition.`);
+    ctx.report('action', `Mode action — ${payload.retreat ? 'retraite' : 'défaite'} (${place.name} niv. ${p.lvl})`, { mode: 'action', winner: 'defender', perspective: 'attacker', time, kills, kind: p.t, name: p.name || p.boss?.name || place.name });
+    return { won: false };
+  }
+
+  const coins = Math.max(0, Math.min(Math.floor(Number(payload.gold) || 0), Math.round(60 * scale(p.lvl, 0.6))));
+  let loot, xp, title, message;
+  ts.done = true;
+  bump(state, 'battlesWon');
+  bump(state, 'actionWins');
+  if (p.t === 'ruins') {
+    bump(state, 'ruinsSearched');
+    loot = lootFor(p.lvl, 1.5); xp = battleXp(p.lvl, 1.2);
+    title = 'Ruines explorées !'; message = 'Le trésor des ruines est à vous.';
+  } else if (p.t === 'dungeon') {
+    ts.floor = 3;
+    bump(state, 'dungeonsCleared');
+    loot = lootFor(p.lvl, 3.3); xp = battleXp(p.lvl, 3.3);
+    const candidates = Object.keys(RELICS).filter((r) => !state.relics.includes(r) && !['crown', 'compass', 'scales'].includes(r));
+    if (Math.random() < 0.3 && candidates.length) loot.relic = candidates[Math.floor(Math.random() * candidates.length)];
+    title = `${p.name} nettoyé !`; message = 'Vous ressortez des profondeurs couvert de gloire.';
+  } else if (p.t === 'enemy') {
+    state.income.gold = Math.round(((state.income.gold || 0) + p.tribute) * 10) / 10;
+    bump(state, 'castlesConquered');
+    loot = lootFor(p.lvl, 4.4); xp = battleXp(p.lvl, 3.3);
+    title = `${p.name} soumis !`; message = `Le seigneur vaincu devient votre vassal : +${p.tribute} or/min.`;
+  } else {
+    bump(state, 'bossesKilled');
+    bump(state, `boss_${p.boss.id}`);
+    loot = { ...lootFor(p.lvl, 6.6), relic: BOSSES[p.boss.id].relic }; xp = battleXp(p.lvl, 6.6);
+    title = `${p.boss.name} terrassé !`; message = 'Votre héros a vaincu seul la créature légendaire.';
+  }
+  loot.gold += coins;
+  const result = { mode: 'action', winner: 'attacker', perspective: 'attacker', time, kills, coins, kind: p.t, name: p.name || p.boss?.name || place.name };
+  victory(state, ctx, { result, x, y, loot, xp, title, message, report: `Mode action — ${title}` });
+  return { won: true, loot, xp };
 }
 
 export { xy, N };

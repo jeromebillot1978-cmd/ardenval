@@ -26,6 +26,7 @@ La Brume ronge les terres d'Ardenval : bâtissez votre cité, levez une armée m
 | 🎁 **Événements** | **25 événements** : 3 marchands itinérants, 2 invasions + déserteurs, 4 trésors, 4 festivals (bonus temporaires), 8 catastrophes (inondation, sécheresse, séisme, tempête, incendie, épidémie, rats, hiver précoce), 3 bonnes nouvelles |
 | 💰 **Économie** | Marché à **prix dynamiques partagés entre tous les joueurs**, historique des cours, commission dégressive ; ambassades, **routes commerciales** et **caravanes** vers les royaumes alliés ; mines et vassaux à revenus permanents |
 | 🏰 **Cité** | Ville dessinée en SVG animé : bâtiments à 4 apparences selon le niveau, échafaudages, habitants et soldats qui marchent, fumée, drapeaux, moulin, nuages, rivière, **jour / crépuscule / nuit** (fenêtres éclairées) |
+| 🎮 **Mode action** | Ruines, donjons, châteaux ennemis et repaires de boss se jouent aussi en **action-plateforme gothique en vue de côté** : votre héros court, saute, frappe à l'épée et lance des haches. Niveaux générés (fosses à pics, corniches, chandelles à briser, cœurs, pièces, viande), 10 types de monstres, champion du château, **10 combats de boss** à motifs d'attaque (charge, bond et onde de choc, souffle de feu, invocations, drain, rugissement, bouclier). Clavier + commandes tactiles, musique et sons synthétisés. Aucune perte de soldats ; en cas d'échec, le héros est blessé 3 min |
 | ⭐ **Progression** | Niveaux **1 à 50** (XP : construire, explorer, combattre, énigmes, quêtes), cadeau à chaque niveau, 22 succès, classement |
 
 ---
@@ -37,7 +38,7 @@ Prérequis : **Node.js 22** (22.13 ou plus récent).
 ```bash
 npm install
 npm start          # http://localhost:3000  (base SQLite locale créée automatiquement)
-npm test           # 13 tests automatiques
+npm test           # 14 tests automatiques
 ```
 
 Pour utiliser Supabase en local : copier `.env.example` en `.env`, puis `node --env-file=.env server/index.js`.
@@ -76,7 +77,13 @@ ardenval/
 │   │   └── content/                  enemies.js (20 + 10 boss) · quests.js (33) · events.js (25)
 │   └── js/
 │       ├── main.js, api.js, store.js, ui.js, tutorial.js
-│       └── views/                    city (cité SVG) · kingdom · army · map (canvas) · quests · market · reports · achievements · ranking
+│       ├── views/                    city (cité SVG) · kingdom · army · map (canvas) · quests · market · reports · achievements · ranking
+│       └── action/                   Mode action-plateforme
+│           ├── level.js              Génération des niveaux (tuiles, fosses, corniches, monstres)
+│           ├── game.js               Moteur : physique, héros, IA des monstres et des boss, HUD
+│           ├── sprites.js            Dessin au code (décors gothiques, héros, monstres, 10 boss)
+│           ├── audio.js              Sons et musique synthétisés (Web Audio)
+│           └── index.js              Fenêtre plein écran, clavier, commandes tactiles
 └── tests/game.test.js
 ```
 
@@ -108,6 +115,10 @@ Boss : dangereux à niveau égal (15 à 75 % de pertes ; Dragon et Sorcière ~70
 
 **Énigmes.** La question est tirée à la première ouverture et mémorisée sur la case. Une seule tentative. Récompense : `ressources × difficulté (1 ; 1,8 ; 3) × (1 + 0,25 × niveau)` + XP. Malus : 5 % d'une ressource (plafonné).
 
+**Mode action.** Le serveur ouvre une session à usage unique (`action-start`) avec la graine du niveau, les forces du héros et le bestiaire du lieu ; le navigateur génère et fait jouer le niveau ; `action-end` valide le résultat (session connue, une seule fois, durée minimale plausible : 10 s ruines, 25 s donjon/château, 12 s boss) puis applique les mêmes récompenses qu'une victoire (pièces ramassées plafonnées). Forces : héros PV `100 + 6 × (niveau − 1)`, dégâts `10 × (1 + 0,09 × (niveau − 1))` + reliques ; monstres et boss × `(1 + 0,09 × (niveau du lieu − 1))`. Les blessures infligées à un boss restent (jusqu'à 60 %).
+
+Commandes : ← → / Q D pour bouger, Espace / Z / ↑ pour sauter, J / X pour frapper, K / C pour lancer une hache (1 ♥), Échap pour la pause.
+
 **Sauvegardes.** Calcul paresseux du temps écoulé (hors-ligne plafonné à 8 h), transaction + verrou de ligne par joueur, migration automatique des parties de la version 1 (bâtiments, armée, ressources et succès conservés ; nouvelle grande carte offerte).
 
 ---
@@ -119,7 +130,7 @@ Toutes les routes `/api/game/*` exigent `Authorization: Bearer <jeton>` et renvo
 | Méthode | Route | Corps |
 |---|---|---|
 | POST | `/api/game/explore` | `x, y` |
-| POST | `/api/game/map-action` | `x, y, action, payload` — actions : `collect`, `attack`, `ally`, `annex`, `search`, `embassy`, `route`, `caravan` (`{give, qty}`), `riddle-open`, `riddle-answer` (`{answer}`). Pour `attack`/`annex` : `payload = { army: {…}, hero: true }` |
+| POST | `/api/game/map-action` | `x, y, action, payload` — actions : `collect`, `attack`, `ally`, `annex`, `search`, `embassy`, `route`, `caravan` (`{give, qty}`), `riddle-open`, `riddle-answer` (`{answer}`), `action-start`, `action-end` (`{runId, won, retreat, kills, gold, bossDamage}`). Pour `attack`/`annex` : `payload = { army: {…}, hero: true }` |
 | GET / POST | `/api/game/market` | — / `res, side (buy/sell), qty` |
 | POST | `/api/game/build`, `/build/cancel`, `/recruit`, `/dismiss`, `/upgrade-unit`, `/villagers`, `/hero/rename`, `/merchant`, `/claim` (`kind: main/side/daily`, `id`), `/rename`, `/reset` | |
 | GET | `/api/poll?after=ID`, `/api/leaderboard`, `/api/reports`, `/api/notifications` | |
