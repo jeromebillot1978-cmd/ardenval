@@ -4,6 +4,7 @@
 import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/gameData.js';
 import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel } from '/shared/rules.js';
 import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
+import { cityHTML } from './city.js';
 
 /** Texte décrivant l'effet du niveau actuel → niveau suivant. */
 function effectText(id, lvl, g) {
@@ -16,6 +17,7 @@ function effectText(id, lvl, g) {
   switch (id) {
     case 'townhall': {
       const capNext = Math.round(1200 * Math.pow(1.5, next - 1));
+      if (next > g.maxTownhall) return `Niveau max. actuel : ${g.maxTownhall} (augmente avec le niveau du royaume)`;
       return `Entrepôts ${fmt(g.storageCap)} → <b>${fmt(capNext)}</b> · Population +15 · Impôt +2 🪙/min${next === 5 ? ' · <b>2ᵉ chantier</b>' : ''}`;
     }
     case 'barracks': {
@@ -23,11 +25,10 @@ function effectText(id, lvl, g) {
       return `Niveau max. de la forge : <b>${next}</b>${unlock ? ` · Débloque : <b>${unlock.icon} ${unlock.name}s</b>` : ''}`;
     }
     case 'market': {
-      const now = lvl ? Math.round(Math.min(0.95, 0.5 + 0.05 * lvl) * 100) : 0;
-      const nx = Math.round(Math.min(0.95, 0.5 + 0.05 * next) * 100);
-      return `Taux de change ${now} % → <b>${nx} %</b> · 🪙 ${dec(buildingRate(id, lvl))} → <b>${dec(buildingRate(id, next))}/min</b>`;
+      const fee = (l) => Math.round(Math.max(0.04, 0.2 - 0.008 * l) * 1000) / 10;
+      return `Commission ${lvl ? fee(lvl) : 20} % → <b>${fee(next)} %</b> · 🪙 ${dec(buildingRate(id, lvl))} → <b>${dec(buildingRate(id, next))}/min</b>`;
     }
-    case 'wall': return `Défense et vie des défenseurs +${lvl * 10} % → <b>+${next * 10} %</b>`;
+    case 'wall': return `Défense et vie des défenseurs +${lvl * 8} % → <b>+${next * 8} %</b>`;
     default: return '';
   }
 }
@@ -52,7 +53,7 @@ function buildingCard(id, g, res) {
     foot = `<div class="effect ok">✔ Niveau maximum atteint</div>`;
   } else {
     const cost = buildingCost(id, next);
-    const reason = thLock ? `Hôtel de ville niv. ${next - 1} requis` : slotsFull ? 'Chantier(s) occupé(s)' : '';
+    const reason = thLock ? (id === 'townhall' ? `Niveau de royaume ${Math.ceil((next - 2) / 0.4)} requis` : `Hôtel de ville niv. ${next - 1} requis`) : slotsFull ? 'Chantier(s) occupé(s)' : '';
     foot = `
       <div class="effect">${effectText(id, lvl, g)}</div>
       ${costHTML(cost, res)}
@@ -80,8 +81,9 @@ export function render(g, res) {
   const room = g.popCap - g.population;
   return `
     <div class="section-head">
-      <div><h2>🏰 ${esc(g.name)}</h2><p>Chantiers : ${g.queue.length} / ${g.buildSlots} · Entrepôts : ${fmt(g.storageCap)} par ressource</p></div>
+      <div><h2>🏰 ${esc(g.name)}</h2><p>Chantiers : ${g.queue.length} / ${g.buildSlots} · Entrepôts : ${fmt(g.storageCap)} par ressource${g.titles.length ? ` · Titres : ${g.titles.map(esc).join(', ')}` : ''}</p></div>
     </div>
+    ${cityHTML(g)}
 
     <div class="grid" style="margin-bottom:1rem">
       <section class="panel stack" id="population-panel">
@@ -113,7 +115,8 @@ export function render(g, res) {
           <dt>🌾 Nourriture nette</dt><dd class="${g.rates.food < 0 ? 'bad' : 'ok'}">${rate(g.rates.food)}</dd>
           <dt>🪙 Or (impôt + marché)</dt><dd>${rate(g.rates.gold)}</dd>
         </dl>
-        ${g.bonuses.prod || g.bonuses.gold ? `<p class="muted" style="margin:0;font-size:.85rem">Bonus des villages : +${Math.round(g.bonuses.prod * 100)} % production, +${Math.round(g.bonuses.gold * 100)} % or.</p>` : ''}
+        ${Object.values(d.income).some((v) => v > 0) ? `<p class="muted" style="margin:0;font-size:.85rem">Dont revenus des mines, vassaux et routes : ${['wood', 'stone', 'food', 'gold'].filter((r) => d.income[r] > 0).map((r) => `${RESOURCE_INFO[r].icon} +${dec(d.income[r])}`).join(' · ')} /min</p>` : ''}
+        ${g.bonuses.prod ? `<p class="muted" style="margin:0;font-size:.85rem">Bonus de production actifs : ${g.bonuses.prod > 0 ? '+' : ''}${Math.round(g.bonuses.prod * 100)} %.</p>` : ''}
       </section>
     </div>
 
@@ -121,6 +124,14 @@ export function render(g, res) {
 }
 
 export const actions = {
+  'city-building': (el) => {
+    const card = document.querySelector(`[data-building="${el.dataset.id}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('flash');
+    void card.offsetWidth;
+    card.classList.add('flash');
+  },
   build: (el, ctx) => ctx.act('/game/build', { building: el.dataset.id }),
   'cancel-build': (el, ctx) => ctx.act('/game/build/cancel', { building: el.dataset.id }),
   villagers: (el, ctx) => ctx.act('/game/villagers', { count: ctx.intOf('vil-qty') }, 'Nouveaux habitants accueillis.'),

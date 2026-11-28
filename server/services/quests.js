@@ -1,9 +1,12 @@
 /**
  * ============================================================================
- *  Quêtes principales, quêtes quotidiennes et succès
+ *  Quêtes (principales, secondaires, quotidiennes), succès et progression
  * ============================================================================
  */
-import { MAIN_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES } from '../../public/shared/gameData.js';
+import {
+  MAIN_QUESTS, SIDE_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES, RELICS, GAME,
+} from '../../public/shared/gameData.js';
+import { armyPower, xpToNext } from '../../public/shared/rules.js';
 import { mulberry32, hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
 
@@ -19,27 +22,79 @@ export function bump(state, key, n = 1) {
   state.daily.counters[key] = (state.daily.counters[key] || 0) + n;
 }
 
-/** Ajoute des ressources (récompenses : non plafonnées par l'entrepôt). */
-export function grant(state, reward) {
-  for (const r of RESOURCES) if (reward[r]) state.resources[r] += reward[r];
-}
-
-/** Texte lisible d'une récompense : "200 Or, 100 Bois". */
+/** Texte lisible d'une récompense. */
 export function rewardText(reward) {
   const names = { wood: 'Bois', stone: 'Pierre', food: 'Nourriture', gold: 'Or' };
-  return RESOURCES.filter((r) => reward[r]).map((r) => `${reward[r]} ${names[r]}`).join(', ');
+  const parts = RESOURCES.filter((r) => reward[r]).map((r) => `${Math.round(reward[r])} ${names[r]}`);
+  if (reward.xp) parts.push(`${reward.xp} XP`);
+  if (reward.relic) parts.push(`relique « ${RELICS[reward.relic].name} »`);
+  if (reward.title) parts.push(`titre « ${reward.title} »`);
+  return parts.join(', ');
 }
 
-/** Progression d'une quête principale. */
-export function mainQuestProgress(state, quest) {
-  let progress = 0;
-  if (quest.type === 'building') progress = state.buildings[quest.target] || 0;
-  else if (quest.type === 'units') progress = state.army[quest.target] || 0;
-  else if (quest.type === 'stat') progress = state.stats[quest.target] || 0;
-  return { progress: Math.min(progress, quest.value), goal: quest.value, done: progress >= quest.value };
+/* -------------------------------------------------------------------------- */
+/*  Expérience et niveaux                                                      */
+/* -------------------------------------------------------------------------- */
+/** Ajoute de l'XP et gère les montées de niveau (avec cadeau). */
+export function addXp(state, amount, ctx) {
+  if (!amount || state.level >= GAME.maxLevel) return;
+  state.xp += Math.round(amount);
+  while (state.level < GAME.maxLevel && state.xp >= xpToNext(state.level)) {
+    state.xp -= xpToNext(state.level);
+    state.level += 1;
+    state.stats.level = state.level;
+    const gift = { wood: 60 * state.level, stone: 60 * state.level, food: 60 * state.level, gold: 40 * state.level };
+    for (const r of RESOURCES) state.resources[r] += gift[r];
+    ctx.notify('success', `⭐ Niveau ${state.level} !`, `Votre renommée grandit. Cadeau des vassaux : ${rewardText(gift)}.`);
+  }
+  if (state.level >= GAME.maxLevel) state.xp = 0;
 }
 
-/** Tire 3 quêtes quotidiennes, de façon déterministe pour (joueur, jour). */
+/**
+ * Accorde une récompense : ressources (non plafonnées), XP, relique, titre.
+ * Une relique déjà possédée est convertie en 2 000 or.
+ */
+export function grant(state, reward, ctx) {
+  for (const r of RESOURCES) if (reward[r]) state.resources[r] += reward[r];
+  if (reward.relic) {
+    if (state.relics.includes(reward.relic)) state.resources.gold += 2000;
+    else {
+      state.relics.push(reward.relic);
+      const rel = RELICS[reward.relic];
+      ctx?.notify('achievement', `${rel.icon} Relique obtenue : ${rel.name}`, rel.desc);
+    }
+  }
+  if (reward.title && !state.titles.includes(reward.title)) state.titles.push(reward.title);
+  if (reward.xp && ctx) addXp(state, reward.xp, ctx);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Objectifs                                                                  */
+/* -------------------------------------------------------------------------- */
+function goalValue(state, g, now) {
+  switch (g.type) {
+    case 'building': return state.buildings[g.target] || 0;
+    case 'units': return state.army[g.target] || 0;
+    case 'stat': return state.stats[g.target] || 0;
+    case 'level': return state.level;
+    case 'power': return armyPower(state, now);
+    case 'forge': return Math.max(0, ...Object.values(state.unitLevels || {}));
+    default: return 0;
+  }
+}
+
+/** Progression d'une quête : objectifs détaillés et état global. */
+export function questProgress(state, quest, now = Date.now()) {
+  const goals = quest.goals.map((g) => {
+    const v = goalValue(state, g, now);
+    return { ...g, progress: Math.min(v, g.value), done: v >= g.value };
+  });
+  return { goals, done: goals.every((g) => g.done) };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Quêtes quotidiennes                                                        */
+/* -------------------------------------------------------------------------- */
 export function rollDaily(state, playerId, now) {
   const date = todayKey(now);
   const rand = mulberry32(hashString(`${playerId}:${date}`));
@@ -48,13 +103,9 @@ export function rollDaily(state, playerId, now) {
   while (picked.length < 3 && pool.length) picked.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
   state.daily = { date, quests: picked, counters: {}, claimed: [] };
 }
-
-/** Réinitialise les quêtes quotidiennes au changement de jour. */
 export function ensureDaily(state, playerId, now) {
   if (!state.daily || state.daily.date !== todayKey(now)) rollDaily(state, playerId, now);
 }
-
-/** Liste détaillée des quêtes quotidiennes du jour. */
 export function dailyView(state) {
   return state.daily.quests.map((id) => {
     const q = DAILY_QUEST_POOL.find((d) => d.id === id);
@@ -66,15 +117,36 @@ export function dailyView(state) {
   });
 }
 
-/** Réclame la récompense d'une quête (principale ou quotidienne). */
-export function claimQuest(state, kind, id, ctx) {
+/* -------------------------------------------------------------------------- */
+/*  Vue et réclamation                                                         */
+/* -------------------------------------------------------------------------- */
+export function questsView(state, now) {
+  const main = MAIN_QUESTS[state.mainQuestIndex];
+  return {
+    main: main ? { ...main, ...questProgress(state, main, now), index: state.mainQuestIndex, total: MAIN_QUESTS.length } : null,
+    side: SIDE_QUESTS.map((q) => ({ ...q, ...questProgress(state, q, now), claimed: state.sideClaimed.includes(q.id) })),
+    daily: dailyView(state),
+  };
+}
+
+export function claimQuest(state, kind, id, ctx, now) {
   if (kind === 'main') {
     const quest = MAIN_QUESTS[state.mainQuestIndex];
     if (!quest || quest.id !== id) throw new GameError('Cette quête n’est pas la quête en cours.');
-    if (!mainQuestProgress(state, quest).done) throw new GameError('Objectif non atteint.');
-    grant(state, quest.reward);
+    if (!questProgress(state, quest, now).done) throw new GameError('Objectifs non atteints.');
     state.mainQuestIndex += 1;
-    ctx.notify('quest', `Quête accomplie : ${quest.title}`, `Récompense : ${rewardText(quest.reward)}.`);
+    ctx.notify('quest', `📜 Chapitre ${quest.chapter} accompli : ${quest.title}`, `Récompense : ${rewardText(quest.reward)}.`);
+    grant(state, quest.reward, ctx);
+    return quest.reward;
+  }
+  if (kind === 'side') {
+    const quest = SIDE_QUESTS.find((q) => q.id === id);
+    if (!quest) throw new GameError('Quête introuvable.');
+    if (state.sideClaimed.includes(id)) throw new GameError('Récompense déjà réclamée.');
+    if (!questProgress(state, quest, now).done) throw new GameError('Objectifs non atteints.');
+    state.sideClaimed.push(id);
+    ctx.notify('quest', `🗒️ Quête secondaire : ${quest.title}`, `Récompense : ${rewardText(quest.reward)}.`);
+    grant(state, quest.reward, ctx);
     return quest.reward;
   }
   if (kind === 'daily') {
@@ -82,9 +154,9 @@ export function claimQuest(state, kind, id, ctx) {
     if (!q) throw new GameError('Quête quotidienne introuvable.');
     if (q.claimed) throw new GameError('Récompense déjà réclamée.');
     if (!q.done) throw new GameError('Objectif non atteint.');
-    grant(state, q.reward);
     state.daily.claimed.push(id);
-    ctx.notify('quest', `Quête du jour : ${q.title}`, `Récompense : ${rewardText(q.reward)}.`);
+    ctx.notify('quest', `☀️ Quête du jour : ${q.title}`, `Récompense : ${rewardText(q.reward)}.`);
+    grant(state, q.reward, ctx);
     return q.reward;
   }
   throw new GameError('Type de quête inconnu.');
@@ -92,21 +164,22 @@ export function claimQuest(state, kind, id, ctx) {
 
 /** Débloque automatiquement les succès atteints. */
 export function checkAchievements(state, ctx) {
+  state.stats.level = state.level;
   for (const a of ACHIEVEMENTS) {
     if (state.achievements.includes(a.id)) continue;
     if ((state.stats[a.stat] || 0) >= a.value) {
       state.achievements.push(a.id);
-      grant(state, a.reward);
-      ctx.notify('achievement', `Succès débloqué : ${a.icon} ${a.title}`, `${a.desc} Récompense : ${rewardText(a.reward)}.`);
+      ctx.notify('achievement', `🏅 Succès : ${a.icon} ${a.title}`, `${a.desc} Récompense : ${rewardText(a.reward)}.`);
+      grant(state, a.reward, ctx);
     }
   }
 }
 
 /** Notifie (une seule fois) qu'une quête principale est prête à être réclamée. */
-export function checkMainQuestReady(state, ctx) {
+export function checkMainQuestReady(state, ctx, now) {
   const quest = MAIN_QUESTS[state.mainQuestIndex];
   if (!quest || state.mainQuestNotified === quest.id) return;
-  if (mainQuestProgress(state, quest).done) {
+  if (questProgress(state, quest, now).done) {
     state.mainQuestNotified = quest.id;
     ctx.notify('quest', 'Objectif atteint !', `« ${quest.title} » est terminée : réclamez votre récompense dans l’onglet Quêtes.`);
   }

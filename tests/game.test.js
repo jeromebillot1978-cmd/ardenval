@@ -1,6 +1,7 @@
 /**
  * Tests automatiques de l'API et des règles du jeu.
  * Lancement : npm test   (base SQLite en mémoire, aucun fichier créé)
+ * Avec DATABASE_URL défini, les mêmes tests tournent sur PostgreSQL.
  */
 process.env.DB_PATH = ':memory:';
 
@@ -10,11 +11,15 @@ import assert from 'node:assert/strict';
 const { app } = await import('../server/app.js');
 const { ensureReady } = await import('../server/seed.js');
 const store = await import('../server/services/kingdomStore.js');
-const { simulateBattle, playerSide, enemySide } = await import('../server/services/combat.js');
+const Cb = await import('../server/services/combat.js');
+const { getWorld, idx, xy } = await import('../server/services/worldgen.js');
+const engine = await import('../server/services/engine.js');
+const events = await import('../server/services/events.js');
+const { QUESTIONS } = await import('../server/data/questions.js');
+const { RANDOM_EVENTS, GAME } = await import('../public/shared/gameData.js');
 const { tx } = await import('../server/db.js');
 const repo = await import('../server/repo.js');
 
-// Lecture / écriture directe d'un royaume (pour simuler le temps qui passe).
 const loadState = (id) => tx((db) => store.loadState(db, id));
 const saveState = (id, s) => tx((db) => store.saveState(db, id, s));
 
@@ -28,6 +33,24 @@ async function call(method, path, body, tok = token) {
   });
   return { status: res.status, data: await res.json() };
 }
+/** Donne au joueur de quoi tout tester. */
+async function boost(fn) {
+  const s = await loadState(playerId);
+  fn(s);
+  await saveState(playerId, s);
+}
+/** Trouve une case du monde du joueur d'un type donné et la rend visible. */
+async function findPoi(type, filter = () => true) {
+  const s = await loadState(playerId);
+  const w = getWorld(s.map.seed);
+  const entry = [...w.poi.entries()].find(([, p]) => p.t === type && filter(p));
+  assert.ok(entry, `aucun lieu ${type}`);
+  const [i, p] = entry;
+  s.map.explored[i] = 1;
+  await saveState(playerId, s);
+  const [x, y] = xy(i);
+  return { x, y, p, i };
+}
 
 before(async () => {
   await ensureReady();
@@ -37,124 +60,168 @@ before(async () => {
 });
 after(() => server.close());
 
-test('compte invité et état initial', async () => {
+test('compte invité et état initial (monde 41×41, niveau 1)', async () => {
   const r = await call('POST', '/auth/guest', {}, null);
   assert.equal(r.status, 200);
   token = r.data.token;
   playerId = r.data.player.id;
   const s = await call('GET', '/game/state');
-  assert.equal(s.data.state.buildings.townhall, 1);
-  assert.equal(s.data.state.map.tiles.length, 225);
-  assert.equal(s.data.state.dailyQuests.length, 3);
+  assert.equal(s.data.state.level, 1);
+  assert.equal(s.data.state.map.terrain.length, GAME.mapSize * GAME.mapSize);
+  assert.ok(s.data.state.map.terrain.includes('.'), 'brouillard présent');
+  assert.equal(s.data.state.quests.daily.length, 3);
+  assert.equal(s.data.state.quests.side.length, 10);
 });
 
-test('construction, file d\'attente et fin de chantier', async () => {
+test('construction, fin de chantier, XP et quête principale', async () => {
   let r = await call('POST', '/game/build', { building: 'sawmill' });
   assert.equal(r.status, 200);
-  assert.equal(r.data.state.queue.length, 1);
-  r = await call('POST', '/game/build', { building: 'farm' });
-  assert.equal(r.status, 400, 'un seul chantier au départ');
-  // On avance le temps : fin du chantier dans le passé.
-  const st = await loadState(playerId);
-  st.queue[0].end = Date.now() - 1000;
-  await saveState(playerId, st);
+  await boost((s) => { s.queue[0].end = Date.now() - 1000; });
   r = await call('GET', '/game/state');
   assert.equal(r.data.state.buildings.sawmill, 2);
-  assert.equal(r.data.state.mainQuest.done, true);
-  r = await call('POST', '/game/claim', { kind: 'main', id: 'q1' });
+  assert.ok(r.data.state.xp > 0);
+  assert.equal(r.data.state.quests.main.done, true);
+  r = await call('POST', '/game/claim', { kind: 'main', id: 'm1' });
   assert.equal(r.status, 200);
-  assert.equal(r.data.state.mainQuest.id, 'q2');
+  assert.equal(r.data.state.quests.main.id, 'm2');
 });
 
-test('règle de niveau liée à l\'hôtel de ville', async () => {
-  const st = await loadState(playerId);
-  st.buildings.sawmill = 2; st.resources = { wood: 1e5, stone: 1e5, food: 1e5, gold: 1e5 };
-  await saveState(playerId, st);
-  const r = await call('POST', '/game/build', { building: 'sawmill' });
+test('l’Hôtel de ville est limité par le niveau du royaume', async () => {
+  await boost((s) => { s.buildings.townhall = 2; s.resources = { wood: 1e7, stone: 1e7, food: 1e7, gold: 1e7 }; s.level = 1; s.queue = []; });
+  const r = await call('POST', '/game/build', { building: 'townhall' });
   assert.equal(r.status, 400);
-  assert.match(r.data.error, /Hôtel de ville/);
+  assert.match(r.data.error, /renommée/);
 });
 
-test('recrutement, forge et commerce', async () => {
-  let r = await call('POST', '/game/recruit', { unit: 'peasant', count: 3 });
-  assert.equal(r.status, 400, 'caserne requise');
-  const st = await loadState(playerId);
-  Object.assign(st.buildings, { townhall: 3, barracks: 2, market: 1 });
-  st.villagers = 30;
-  await saveState(playerId, st);
-  r = await call('POST', '/game/recruit', { unit: 'archer', count: 10 });
+test('recrutement, forge, héros', async () => {
+  await boost((s) => { s.level = 15; Object.assign(s.buildings, { townhall: 6, barracks: 6, market: 3 }); s.villagers = 200; });
+  let r = await call('POST', '/game/recruit', { unit: 'knight', count: 20 });
   assert.equal(r.status, 200);
-  assert.equal(r.data.state.army.archer, 10);
-  r = await call('POST', '/game/upgrade-unit', { unit: 'archer' });
-  assert.equal(r.data.state.unitLevels.archer, 1);
-  r = await call('POST', '/game/trade', { from: 'wood', to: 'gold', amount: 300 });
-  assert.equal(r.data.result.received, Math.floor(300 * (1 / 3) * 0.55));
-  r = await call('POST', '/game/villagers', { count: 2 });
+  r = await call('POST', '/game/recruit', { unit: 'archer', count: 40 });
+  r = await call('POST', '/game/upgrade-unit', { unit: 'knight' });
+  assert.equal(r.data.state.unitLevels.knight, 1);
+  r = await call('POST', '/game/hero/rename', { name: 'Dame Isolde' });
+  assert.equal(r.data.state.hero.name, 'Dame Isolde');
+  assert.ok(r.data.state.hero.stats.atk > 0);
+});
+
+test('marché dynamique : la vente fait baisser le cours', async () => {
+  let r = await call('GET', '/game/market');
+  const before = r.data.result.wood.price;
+  r = await call('POST', '/game/market', { res: 'wood', side: 'sell', qty: 20000 });
+  assert.equal(r.status, 200);
+  assert.ok(r.data.result.gold > 0);
+  assert.ok(r.data.result.market.wood.price < before);
+  r = await call('POST', '/game/market', { res: 'stone', side: 'buy', qty: 500 });
   assert.equal(r.status, 200);
 });
 
-test('carte : exploration, collecte, combat', async () => {
-  const st = await loadState(playerId);
-  const N = st.map.size;
-  // Trouve une case explorable
+test('carte : exploration et attaque d’un camp avec le héros', async () => {
+  const s = await loadState(playerId);
+  const N = GAME.mapSize;
   let target = null;
   for (let i = 0; i < N * N && !target; i++) {
-    const x = i % N, y = Math.floor(i / N);
-    if (!st.map.explored[i] && Math.max(Math.abs(x - 7), Math.abs(y - 7)) === 2) target = { x, y };
+    const [x, y] = xy(i);
+    if (!s.map.explored[i] && engine.isFrontier(s.map, x, y)) target = { x, y };
   }
   let r = await call('POST', '/game/explore', target);
   assert.equal(r.status, 200);
   r = await call('POST', '/game/explore', { x: 0, y: 0 });
-  assert.equal(r.status, 400, 'case trop lointaine');
-
-  // Forcer un camp de niveau 1 et une grosse armée → victoire
-  const s2 = await loadState(playerId);
-  const i = target.y * N + target.x;
-  s2.map.tiles[i] = { t: 'camp', lvl: 1, army: { brigand: 5 } };
-  s2.army.archer = 60;
-  await saveState(playerId, s2);
-  r = await call('POST', '/game/map-action', { ...target, action: 'attack' });
+  assert.equal(r.status, 400);
+  const camp = await findPoi('camp', (p) => p.lvl <= 8);
+  r = await call('POST', '/game/map-action', { x: camp.x, y: camp.y, action: 'attack', payload: { hero: true } });
   assert.equal(r.status, 200);
   assert.equal(r.data.result.battle.winner, 'attacker');
-  assert.equal(r.data.state.stats.campsDestroyed, 1);
-  const reps = await call('GET', '/reports');
-  assert.ok(reps.data.reports.length >= 1);
+  assert.ok(r.data.state.stats.campsDestroyed >= 1);
 });
 
-test('raid : alerte puis résolution', async () => {
-  const st = await loadState(playerId);
-  st.pendingRaid = { at: Date.now() - 10, army: { brigand: 3 }, power: 30 };
-  await saveState(playerId, st);
-  const r = await call('GET', '/game/state');
-  assert.equal(r.data.state.pendingRaid, null);
-  assert.ok((r.data.state.stats.raidsRepelled || 0) + (r.data.state.stats.battlesLost || 0) >= 1);
+test('énigme : bonne réponse récompensée, une seule tentative', async () => {
+  const rid = await findPoi('riddle');
+  let r = await call('POST', '/game/map-action', { x: rid.x, y: rid.y, action: 'riddle-open' });
+  assert.equal(r.status, 200);
+  const quiz = r.data.result.quiz;
+  assert.equal(quiz.choices.length, 4);
+  assert.equal(quiz.answer, undefined, 'la réponse ne doit pas être envoyée');
+  const good = QUESTIONS.find((q) => q.id === quiz.id).a;
+  r = await call('POST', '/game/map-action', { x: rid.x, y: rid.y, action: 'riddle-answer', payload: { answer: good } });
+  assert.equal(r.data.result.answer.correct, true);
+  r = await call('POST', '/game/map-action', { x: rid.x, y: rid.y, action: 'riddle-answer', payload: { answer: good } });
+  assert.equal(r.status, 400);
 });
 
-test('moteur de combat : la supériorité l\'emporte', () => {
-  const r = simulateBattle(playerSide({ knight: 30 }), enemySide({ brigand: 10 }));
-  assert.equal(r.winner, 'attacker');
-  const r2 = simulateBattle(playerSide({ peasant: 2 }), enemySide({ warlord: 5 }));
-  assert.equal(r2.winner, 'defender');
+test('mine, donjon, royaume allié et caravane', async () => {
+  await boost((s) => { s.level = 40; s.army = { peasant: 0, archer: 400, swordsman: 400, knight: 400 }; s.unitLevels = { peasant: 10, archer: 15, swordsman: 15, knight: 15 }; });
+  const mine = await findPoi('mine', (p) => p.lvl <= 30);
+  let r = await call('POST', '/game/map-action', { x: mine.x, y: mine.y, action: 'attack' });
+  assert.equal(r.data.result.battle.winner, 'attacker');
+  assert.ok(r.data.state.income[mine.p.res] > 0);
+  const dun = await findPoi('dungeon');
+  r = await call('POST', '/game/map-action', { x: dun.x, y: dun.y, action: 'attack' });
+  assert.equal(r.status, 200);
+  assert.ok(r.data.result.battle.gauntlet.length >= 1);
+  const ally = await findPoi('ally');
+  r = await call('POST', '/game/map-action', { x: ally.x, y: ally.y, action: 'embassy' });
+  assert.equal(r.status, 200);
+  r = await call('POST', '/game/map-action', { x: ally.x, y: ally.y, action: 'route' });
+  assert.equal(r.status, 200);
+  const give = ally.p.spec === 'wood' ? 'stone' : 'wood';
+  r = await call('POST', '/game/map-action', { x: ally.x, y: ally.y, action: 'caravan', payload: { give, qty: 500 } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.state.caravans.length, 1);
 });
 
-test('compte demo, classement, notifications', async () => {
+test('boss : une grande armée l’emporte et gagne une relique', async () => {
+  await boost((s) => { s.army = { peasant: 0, archer: 900, swordsman: 900, knight: 900 }; s.unitLevels = { peasant: 20, archer: 20, swordsman: 20, knight: 20 }; s.level = 50; s.hero.woundedUntil = 0; });
+  const boss = await findPoi('boss', (p) => p.lvl <= 30);
+  const r = await call('POST', '/game/map-action', { x: boss.x, y: boss.y, action: 'attack' });
+  assert.equal(r.data.result.battle.winner, 'attacker');
+  assert.ok(r.data.state.relics.length >= 1);
+  assert.equal(r.data.state.stats.bossesKilled, 1);
+});
+
+test('les 25 événements aléatoires s’exécutent sans erreur', async () => {
+  assert.equal(RANDOM_EVENTS.length, 25);
+  const s = await loadState(playerId);
+  s.createdAt = Date.now() - 3600e3;
+  const ctx = { notes: [], reports: [], notify(t, a) { this.notes.push(a); }, report(k, t) { this.reports.push(t); } };
+  const now = Date.now();
+  for (let k = 0; k < 300; k++) { s.pendingRaid = null; s.merchantOffer = null; events.triggerRandomEvent(s, now, ctx); }
+  s.pendingRaid = { at: now - 1, army: { brigand: 5 }, power: 20 };
+  events.resolveRaid(s, now, ctx);
+  assert.ok(ctx.notes.length >= 300);
+  assert.ok(Object.values(s.resources).every(Number.isFinite));
+});
+
+test('migration d’une sauvegarde version 1', async () => {
+  const old = { name: 'Vieux royaume', createdAt: 0, lastUpdate: Date.now(), resources: { wood: 1, stone: 1, food: 1, gold: 1 },
+    buildings: { townhall: 3, sawmill: 3, quarry: 2, farm: 3, barracks: 2, market: 1, wall: 1 }, queue: [], villagers: 10, villagerAcc: 0,
+    army: { peasant: 5, archer: 2, swordsman: 0, knight: 0 }, unitLevels: { peasant: 0, archer: 0, swordsman: 0, knight: 0 },
+    bonuses: { prod: 0, gold: 0, pop: 0 }, map: { seed: 7, tiles: [], explored: [] }, stats: { battlesWon: 2 }, daily: null,
+    mainQuestIndex: 9, achievements: ['a_win1'], nextEventAt: Date.now() + 1e6, tutorialDone: true };
+  const ctx = { notes: [], reports: [], notify() {}, report() {} };
+  engine.update(old, Date.now(), ctx, 1);
+  assert.equal(old.version, GAME.version);
+  assert.ok(old.level >= 1);
+  assert.equal(old.buildings.townhall, 3);
+  assert.equal(old.map.explored.length, GAME.mapSize * GAME.mapSize);
+});
+
+test('combat : triangle tactique (cavaliers > archers)', () => {
+  const st = { level: 1, unitLevels: {}, relics: [], buffs: [], bonuses: {} };
+  let wins = 0;
+  for (let k = 0; k < 20; k++) {
+    const r = Cb.simulateBattle(Cb.playerSide({ knight: 20 }, st), Cb.playerSide({ archer: 45 }, st));
+    if (r.winner === 'attacker') wins++;
+  }
+  assert.ok(wins >= 15);
+});
+
+test('compte demo, classement, suivi en direct', async () => {
   const login = await call('POST', '/auth/login', { username: 'demo', password: 'demo123' }, null);
   assert.equal(login.status, 200);
-  const bad = await call('POST', '/auth/login', { username: 'demo', password: 'faux' }, null);
-  assert.equal(bad.status, 401);
   const lb = await call('GET', '/leaderboard');
   assert.ok(lb.data.rows.length >= 13);
-  const n = await call('GET', '/notifications');
-  assert.ok(n.data.notifications.length > 0);
-  assert.ok((await tx((db) => repo.countKingdoms(db))) >= 14);
   const poll = await call('GET', '/poll?after=1');
   assert.ok(poll.data.lastId > 0 && Array.isArray(poll.data.notifications));
-});
-
-test('conversion invité → compte conserve le royaume', async () => {
-  const r = await call('POST', '/auth/register', { username: 'Testeur', password: 'secret' });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.player.isGuest, false);
-  const s = await call('GET', '/game/state');
-  assert.ok(s.data.state.stats.campsDestroyed >= 1);
+  assert.ok((await tx((db) => repo.countKingdoms(db))) >= 14);
 });

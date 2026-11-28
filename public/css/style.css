@@ -214,29 +214,10 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
 
 /* ------------------------------ Carte ------------------------------------ */
 .map-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
-.map {
-  display: grid; gap: 3px; padding: 8px; border-radius: var(--radius); aspect-ratio: 1;
-  background: #0f0c09; border: 1px solid var(--line); max-width: 760px; width: 100%; touch-action: manipulation;
-}
-.tile {
-  position: relative; border: 0; padding: 0; border-radius: 4px; aspect-ratio: 1;
-  display: grid; place-items: center; font-size: clamp(.7rem, 2.4vw, 1.35rem);
-  background: var(--tc, #555); transition: transform .12s, box-shadow .2s, filter .2s; overflow: hidden;
-}
-.tile::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.18), transparent 60%); pointer-events: none; }
-.tile:hover { transform: scale(1.08); z-index: 2; box-shadow: 0 0 0 2px var(--gold); }
-.tile.sel { box-shadow: 0 0 0 3px var(--gold-2), 0 0 18px rgba(246,210,122,.6); z-index: 3; }
-.tile.fog { background: #1b1612; }
-.tile.fog::before { background: repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 4px, transparent 4px 8px); }
-.tile.frontier { background: #2b231b; box-shadow: inset 0 0 0 1px rgba(227,181,74,.35); }
-.tile.frontier::after { content: '?'; color: rgba(227,181,74,.55); font-family: var(--font-title); font-weight: 800; }
-.tile.done { filter: saturate(.45) brightness(.8); }
-.tile .tl { position: absolute; bottom: 1px; right: 3px; font-size: .55em; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
-.tile.ready::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 8px var(--gold-2); animation: blink 1.4s infinite; }
-.legend { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; font-size: .8rem; color: var(--muted); }
-.legend span { display: inline-flex; align-items: center; gap: .25rem; }
-.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .tile-panel { position: sticky; top: 140px; }
+.legend { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin-top: .7rem; font-size: .8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 
 /* ------------------------------ Quêtes ----------------------------------- */
 .quest { display: grid; gap: .5rem; }
@@ -371,12 +352,117 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
   .vs { grid-template-columns: 1fr; }
   .brand-icon { font-size: 1.5rem; }
   .icon-btn { width: 36px; height: 36px; }
-  .map { gap: 2px; padding: 4px; }
-  .tile { border-radius: 3px; }
 }
 @media (max-width: 420px) {
   .resbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .res-sub { display: none; }
   .res-icon { font-size: .95rem; }
   .stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ==========================================================================
+   v2 — Niveau, cité illustrée, grande carte, énigmes, marché, reliques
+   ========================================================================== */
+
+/* Niveau et XP dans l'en-tête */
+.lvl-chip { display: inline-block; padding: 0 .45rem; border-radius: 6px; background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: #2a1c08; font-weight: 800; font-size: .75rem; margin-right: .25rem; }
+.lvl-chip b { color: #2a1c08; }
+.xp { position: relative; height: 12px; width: min(220px, 46vw); margin-top: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.xp i { display: block; height: 100%; background: linear-gradient(90deg, #7a5cc0, #b78cf2); transition: width .6s ease; }
+.xp span { position: absolute; inset: 0; font-size: .62rem; line-height: 11px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* Bonus temporaires */
+.buffs { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 1rem 0; }
+.buff { font-size: .82rem; padding: .25rem .6rem; border-radius: 999px; border: 1px solid; animation: rise .4s ease both; }
+.buff.good { background: rgba(127,184,90,.12); border-color: rgba(127,184,90,.5); }
+.buff.bad { background: rgba(208,86,63,.12); border-color: rgba(208,86,63,.5); }
+
+/* ---------------------------- Cité illustrée ----------------------------- */
+.city { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); margin-bottom: 1rem; box-shadow: var(--shadow); background: #2a3b24; }
+.city svg { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 560; max-height: 62vh; }
+.city-legend { position: absolute; left: .7rem; bottom: .6rem; font-size: .8rem; background: rgba(15,12,9,.72); padding: .25rem .6rem; border-radius: 8px; color: var(--parchment); pointer-events: none; }
+.city .bld { cursor: pointer; transition: filter .2s; outline: none; }
+.city .bld .hit { fill: transparent; stroke: transparent; stroke-width: 2; transition: all .2s; }
+.city .bld:hover .hit, .city .bld:focus .hit { fill: rgba(246,210,122,.12); stroke: rgba(246,210,122,.8); stroke-dasharray: 6 4; }
+.city .bld:hover { filter: brightness(1.12); }
+.city .lvl-badge circle { fill: #e3b54a; stroke: #2a1c08; stroke-width: 1.5; }
+.city .lvl-badge text { font: 800 12px var(--font); fill: #2a1c08; }
+.city .win { fill: #3a2c1c; }
+.city.night .win, .city.dusk .win { fill: #ffd27a; filter: drop-shadow(0 0 4px #ffb84a); animation: flicker 3s infinite; }
+.city .smoke circle { fill: rgba(220,220,220,.55); }
+.city .smoke { animation: smoke 4s ease-out infinite; transform-box: fill-box; }
+.city .flag { animation: wave 1.6s ease-in-out infinite; transform-box: view-box; }
+.city .spin { animation: spin 4s linear infinite; transform-box: fill-box; transform-origin: center; }
+.city .spin.slow { animation-duration: 9s; }
+.city .cloud { animation: drift linear infinite; }
+.city .star { fill: #fff; animation: blink 3s infinite; }
+.city .hammer { animation: hammer .8s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom left; }
+.city .crane { animation: crane 3s ease-in-out infinite; }
+.city .river { stroke-dasharray: 30 14; animation: flow 3s linear infinite; }
+.card.flash { animation: flashcard 1.4s ease; }
+@keyframes smoke { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 25% { opacity: .9; } 100% { opacity: 0; transform: translateY(-26px) scale(1.4); } }
+@keyframes wave { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-6deg) scaleX(.9); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(1200px); } }
+@keyframes flicker { 0%, 100% { opacity: 1; } 45% { opacity: .82; } 50% { opacity: .95; } }
+@keyframes hammer { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-25deg); } }
+@keyframes crane { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(14px); } }
+@keyframes flow { to { stroke-dashoffset: -44; } }
+@keyframes flashcard { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px var(--gold-2), 0 0 30px rgba(246,210,122,.5); } }
+
+/* ------------------------------ Grande carte ----------------------------- */
+.map-wrap { grid-template-columns: minmax(0, 1fr) 340px; }
+.map-stage { position: relative; }
+.world { display: block; width: 100%; height: min(72vh, 760px); border-radius: var(--radius); border: 1px solid var(--line); background: #0f0c09; touch-action: none; cursor: grab; }
+.world:active { cursor: grabbing; }
+.minimap { position: absolute; right: 10px; top: 10px; width: 132px; height: 132px; border-radius: 8px; border: 2px solid rgba(227,181,74,.6); background: #0f0c09; opacity: .92; box-shadow: var(--shadow); cursor: pointer; }
+.rooms { display: grid; gap: .4rem; }
+.room { background: var(--bg); border: 1px solid var(--line-soft); border-radius: 8px; padding: .4rem .6rem; font-size: .88rem; }
+.room.cleared { opacity: .6; }
+.boss-bar { position: relative; height: 18px; border-radius: 9px; background: #2a1410; border: 1px solid #7a2a1f; overflow: hidden; }
+.boss-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8d2f22, #d0563f); }
+.boss-bar span { position: relative; display: block; text-align: center; font-size: .75rem; font-weight: 700; line-height: 16px; }
+.abilities { margin: .3rem 0; padding-left: 1.1rem; font-size: .86rem; color: var(--muted); }
+.abilities b { color: #f0a08f; }
+.ability-log { font-size: .8rem; color: #e0b070; padding-left: .8rem; }
+.hero-line { gap: .5rem; padding: .4rem; background: rgba(227,181,74,.08); border-radius: 8px; }
+
+/* -------------------------------- Énigmes -------------------------------- */
+.riddle { text-align: center; }
+.riddle-head { display: flex; justify-content: center; gap: .4rem; flex-wrap: wrap; }
+.riddle-stone { font-size: 3rem; margin: .4rem 0; animation: float 3s ease-in-out infinite; }
+.riddle-q { font-size: 1.15rem; line-height: 1.4; margin: .2rem 0 1rem; }
+.riddle-choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.choice { white-space: normal; min-height: 52px; }
+.choice.right { background: rgba(127,184,90,.25); border-color: var(--green); }
+.choice.wrong { background: rgba(208,86,63,.25); border-color: var(--red); }
+.riddle-verdict { font-family: var(--font-title); font-size: 1.3rem; margin-top: 1rem; }
+@media (max-width: 520px) { .riddle-choices { grid-template-columns: 1fr; } }
+
+/* -------------------------------- Quêtes --------------------------------- */
+.story { font-style: italic; color: #d9caa6; border-left: 3px solid var(--gold); padding-left: .8rem; margin: .2rem 0; }
+.goals { display: grid; gap: .45rem; }
+.goal { font-size: .9rem; }
+.goal.done { color: var(--green); }
+.main-quest { background: linear-gradient(180deg, #33281c, var(--bg-2)); border-color: var(--line); }
+
+/* --------------------------------- Marché -------------------------------- */
+.spark { width: 100%; height: 40px; background: var(--bg); border-radius: 6px; }
+
+/* -------------------------------- Reliques ------------------------------- */
+.relics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.relic { display: grid; gap: .2rem; text-align: center; padding: .6rem; border-radius: 10px; background: var(--bg); border: 1px dashed var(--line); opacity: .55; }
+.relic.own { opacity: 1; border-style: solid; border-color: var(--gold); background: linear-gradient(180deg, #3a2d1a, var(--bg)); }
+.relic-icon { font-size: 1.8rem; }
+.relic small { color: var(--muted); font-size: .75rem; }
+.hero-medal { background: radial-gradient(circle at 35% 30%, #6a4a9a, #1a140f); }
+
+@media (max-width: 1100px) {
+  .map-wrap { grid-template-columns: 1fr; }
+  .world { height: 62vh; }
+}
+@media (max-width: 780px) {
+  .xp { width: 42vw; }
+  .minimap { width: 96px; height: 96px; }
+  .city svg { max-height: none; }
 }

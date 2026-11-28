@@ -51,7 +51,7 @@ export async function withKingdom(playerId, action = null) {
     const state = await loadState(db, playerId);
     update(state, now, ctx, playerId);
     const result = action ? await action(state, ctx, now, db) : null;
-    checkMainQuestReady(state, ctx);
+    checkMainQuestReady(state, ctx, now);
     checkAchievements(state, ctx);
     await saveState(db, playerId, state, now);
     for (const r of ctx.reports) await repo.insertReport(db, playerId, r.kind, r.title, JSON.stringify(r.data), now);

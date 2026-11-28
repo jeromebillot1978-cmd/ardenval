@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { withKingdom } from '../services/kingdomStore.js';
 import * as engine from '../services/engine.js';
 import { claimQuest } from '../services/quests.js';
+import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
 import * as repo from '../repo.js';
@@ -29,21 +30,29 @@ router.post('/build', act((s, b, ctx, now) => engine.startBuild(s, String(b.buil
 router.post('/build/cancel', act((s, b, ctx) => engine.cancelBuild(s, String(b.building), ctx)));
 
 // Population & armée
-router.post('/villagers', act((s, b) => engine.recruitVillagers(s, Number(b.count))));
+router.post('/villagers', act((s, b, ctx, now) => engine.recruitVillagers(s, Number(b.count), now)));
 router.post('/recruit', act((s, b, ctx) => engine.recruitUnits(s, String(b.unit), Number(b.count), ctx)));
 router.post('/dismiss', act((s, b) => engine.dismissUnits(s, String(b.unit), Number(b.count))));
 router.post('/upgrade-unit', act((s, b, ctx) => engine.upgradeUnit(s, String(b.unit), ctx)));
 
-// Commerce
-router.post('/trade', act((s, b) => engine.trade(s, String(b.from), String(b.to), Number(b.amount))));
+router.post('/hero/rename', act((s, b) => engine.renameHero(s, b.name)));
+
+// Marché à prix dynamiques (cours partagés entre tous les joueurs)
+router.get('/market', act((s, b, ctx, now, req, db) => marketView(db, s, now)));
+router.post('/market', act(async (s, b, ctx, now, req, db) => {
+  const out = await tradeMarket(db, s, String(b.res), String(b.side), Number(b.qty), now);
+  s.stats.trades = (s.stats.trades || 0) + 1;
+  s.daily.counters.trades = (s.daily.counters.trades || 0) + 1;
+  return { ...out, market: await marketView(db, s, now) };
+}));
 router.post('/merchant', act((s, b, ctx, now) => engine.acceptMerchant(s, now, ctx)));
 
 // Carte
-router.post('/explore', act((s, b, ctx) => engine.explore(s, Number(b.x), Number(b.y), ctx)));
-router.post('/map-action', act((s, b, ctx, now) => engine.mapAction(s, Number(b.x), Number(b.y), String(b.action), b.army, now, ctx)));
+router.post('/explore', act((s, b, ctx, now) => engine.explore(s, Number(b.x), Number(b.y), now, ctx)));
+router.post('/map-action', act((s, b, ctx, now) => engine.mapAction(s, Number(b.x), Number(b.y), String(b.action), b.payload || {}, now, ctx)));
 
 // Quêtes
-router.post('/claim', act((s, b, ctx) => claimQuest(s, String(b.kind), String(b.id), ctx)));
+router.post('/claim', act((s, b, ctx, now) => claimQuest(s, String(b.kind), String(b.id), ctx, now)));
 
 // Divers
 router.post('/tutorial-done', act((s) => { s.tutorialDone = true; }));

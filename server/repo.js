@@ -76,3 +76,8 @@ export async function getMeta(db, key) {
 }
 export const setMeta = (db, key, value) =>
   db.run('INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, String(value)]);
+
+/** Lecture avec verrou (PostgreSQL) d'une valeur méta partagée (ex. le marché). */
+export async function getMetaForUpdate(db, key) {
+  return (await db.get('SELECT value FROM meta WHERE key = $1 FOR UPDATE', [key]))?.value ?? null;
+}

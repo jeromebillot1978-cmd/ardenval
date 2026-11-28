@@ -3,15 +3,16 @@
  * S'affiche automatiquement à la première partie ; rejouable via « ❔ ».
  */
 const STEPS = [
-  { title: 'Bienvenue, Seigneur !', text: 'Ardenval vous appartient. Ce court guide vous présente l’essentiel en une minute. Vous pourrez le relancer à tout moment avec le bouton ❔.' },
-  { target: '#resbar', title: 'Vos ressources', text: 'Bois, pierre, nourriture et or sont produits automatiquement, même quand vous êtes absent (jusqu’à 8 h). La barre indique le remplissage de vos entrepôts et la production par minute.' },
-  { target: '[data-building="sawmill"]', view: 'kingdom', title: 'Construire et améliorer', text: 'Chaque bâtiment a 10 niveaux. Commencez par améliorer la Scierie, puis construisez la Carrière. Les autres bâtiments ne peuvent dépasser l’Hôtel de ville que d’un niveau : pensez à l’améliorer.' },
-  { target: '#population-panel', view: 'kingdom', title: 'Votre population', text: 'Les habitants paient l’impôt et deviennent vos soldats. Gardez une production de nourriture positive : sans elle, les troupes désertent !' },
-  { target: '[data-view="quests"]', title: 'Quêtes', text: 'Suivez la quête principale pour être guidé pas à pas et gagner de belles récompenses. Trois quêtes du jour sont renouvelées chaque matin.' },
-  { target: '[data-view="army"]', title: 'Armée', text: 'Construisez la Caserne pour recruter Paysans, Archers, Épéistes puis Chevaliers. La forge améliore leurs statistiques.' },
-  { target: '[data-view="map"]', title: 'La carte', text: 'Explorez la brume case par case : gisements à collecter, villages à rallier, ruines à fouiller et camps de brigands à détruire.' },
-  { target: '#btn-bell', title: 'Restez vigilant', text: 'Événements aléatoires, raids ennemis, constructions terminées : tout arrive ici en direct. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
-  { title: 'À vous de régner !', text: 'Votre partie est sauvegardée automatiquement sur le serveur à chaque action. Première mission : améliorez la Scierie au niveau 2. Bonne conquête !' },
+  { title: 'Bienvenue, Seigneur !', text: 'La Brume ronge les terres d’Ardenval. Ce guide vous présente l’essentiel en une minute ; relancez-le à tout moment avec ❔.' },
+  { target: '.xp', title: 'Niveau du royaume (1 → 50)', text: 'Construire, explorer, combattre, résoudre des énigmes et accomplir des quêtes rapporte de l’XP. Chaque niveau renforce votre héros et débloque des niveaux d’Hôtel de ville.' },
+  { target: '#resbar', title: 'Vos ressources', text: 'Bois, pierre, nourriture et or sont produits en continu, même hors-ligne (jusqu’à 8 h). La barre montre le remplissage des entrepôts.' },
+  { target: '.city', view: 'kingdom', title: 'Votre cité', text: 'Voici votre ville, vivante de jour comme de nuit. Les bâtiments changent d’apparence en montant de niveau. Touchez-en un pour l’améliorer.' },
+  { target: '[data-building="sawmill"]', view: 'kingdom', title: 'Construire', text: 'Commencez par la Scierie, puis la Carrière. Les bâtiments ne peuvent dépasser l’Hôtel de ville que d’un niveau.' },
+  { target: '[data-view="quests"]', title: 'Quêtes', text: '15 chapitres d’histoire, 10 quêtes secondaires aux récompenses uniques et 3 défis par jour. Une pastille dorée signale une récompense à réclamer.' },
+  { target: '[data-view="army"]', title: 'Armée et héros', text: 'Recrutez paysans, archers, guerriers et cavaliers. Respectez le triangle tactique, et emmenez votre héros : son aura renforce toute l’armée.' },
+  { target: '[data-view="map"]', title: 'La grande carte', text: '41 × 41 cases dans la brume : mines, donjons, châteaux ennemis, royaumes alliés, boss légendaires et Pierres des énigmes. Le chiffre sur un lieu indique son niveau.' },
+  { target: '#btn-bell', title: 'Restez vigilant', text: 'Festivals, catastrophes, marchands, raids : tout arrive ici. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
+  { title: 'À vous de régner !', text: 'Votre partie est sauvegardée automatiquement. Première mission : améliorez la Scierie au niveau 2. Bonne conquête !' },
 ];
 
 let i = 0;

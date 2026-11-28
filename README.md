@@ -1,219 +1,150 @@
 # 🏰 Ardenval — Le Royaume des Brumes
 
-Jeu web de **gestion et de stratégie médiévale**, original, jouable directement dans le navigateur (PC et mobile).
-Bâtissez votre cité, gérez quatre ressources, levez une armée, explorez une carte dans le brouillard, détruisez des camps de brigands, ralliez des villages et repoussez les raids — en temps réel.
+Jeu web de **gestion, d'exploration et de stratégie médiévale**, original, jouable dans le navigateur (PC et mobile).
+La Brume ronge les terres d'Ardenval : bâtissez votre cité, levez une armée menée par votre héros, explorez une grande carte procédurale, résolvez les énigmes des pierres runiques, terrassez les boss légendaires… et levez la Brume.
 
-- **Front-end** : HTML, CSS, JavaScript moderne (modules ES, aucune compilation)
+**En ligne :** https://ardenval-dicu.vercel.app — compte de démonstration **demo / demo123**, ou bouton « Jouer immédiatement ».
+
+- **Front-end** : HTML, CSS, JavaScript moderne (modules ES, canvas, SVG animé — aucune compilation)
 - **Back-end** : Node.js + Express
-- **Base de données** : **PostgreSQL Supabase** en ligne (Vercel) · **SQLite** intégré à Node en local (aucune installation)
-- **Suivi en direct** : le navigateur interroge `/api/poll` toutes les 6 s (compatible serverless)
-- **Deux dépendances** : `express`, `pg`
-- **Hébergement** : prêt pour **Vercel** (`vercel.json` + `api/index.js`)
+- **Base de données** : PostgreSQL Supabase en ligne · SQLite intégré à Node en local
+- **Hébergement** : Vercel (`vercel.json` + `api/index.js`)
 
 ---
 
-## 1. Démarrage rapide (3 commandes)
+## 1. Contenu du jeu
 
-Prérequis : **Node.js 22** (22.13 ou plus récent) (vérifier avec `node -v`). Téléchargement : https://nodejs.org (version LTS).
+| Système | Contenu |
+|---|---|
+| 🗺️ **Carte du monde** | 41 × 41 = 1 681 cases générées pour chaque joueur, brouillard de guerre, exploration case par case. Terrains : plaines, forêts, collines, montagnes, lacs, rivières, déserts (coût d'exploration selon le relief). |
+| 📍 **Lieux** | ~66 gisements, 53 camps de brigands, 28 ruines, 21 villages neutres, 25 mines, 12 donjons à 3 salles, 8 châteaux ennemis, 4 royaumes alliés, 10 repaires de boss, 45 Pierres des énigmes, 20 trésors cachés |
+| ⚔️ **Armée** | Paysans, Archers, Guerriers, Cavaliers + **Héros** (stats et aura selon le niveau). Triangle tactique, forge sur 20 niveaux |
+| 👹 **Bestiaire** | **20 ennemis** (+ milice villageoise) et **10 boss** dotés de 2 capacités chacun parmi 10 (invocation, drain de vie, souffle, carapace, régénération, assauts multiples, perce-armure, fureur, terreur, renvoi) |
+| ❓ **Énigmes** | **64 questions** : culture générale (20), histoire (17), stratégie (13), logique (14), 3 niveaux de difficulté. Bonus si juste, petit tribut si faux |
+| 📜 **Quêtes** | **33 quêtes** : 15 chapitres scénarisés, 10 secondaires à récompenses uniques (reliques, titres), 8 quotidiennes (3 par jour) |
+| 🏺 **Reliques** | 13 objets légendaires aux bonus permanents (boss, donjons, quêtes) |
+| 🎁 **Événements** | **25 événements** : 3 marchands itinérants, 2 invasions + déserteurs, 4 trésors, 4 festivals (bonus temporaires), 8 catastrophes (inondation, sécheresse, séisme, tempête, incendie, épidémie, rats, hiver précoce), 3 bonnes nouvelles |
+| 💰 **Économie** | Marché à **prix dynamiques partagés entre tous les joueurs**, historique des cours, commission dégressive ; ambassades, **routes commerciales** et **caravanes** vers les royaumes alliés ; mines et vassaux à revenus permanents |
+| 🏰 **Cité** | Ville dessinée en SVG animé : bâtiments à 4 apparences selon le niveau, échafaudages, habitants et soldats qui marchent, fumée, drapeaux, moulin, nuages, rivière, **jour / crépuscule / nuit** (fenêtres éclairées) |
+| ⭐ **Progression** | Niveaux **1 à 50** (XP : construire, explorer, combattre, énigmes, quêtes), cadeau à chaque niveau, 22 succès, classement |
+
+---
+
+## 2. Démarrage local
+
+Prérequis : **Node.js 22** (22.13 ou plus récent).
 
 ```bash
-cd ardenval
 npm install
-npm start
+npm start          # http://localhost:3000  (base SQLite locale créée automatiquement)
+npm test           # 13 tests automatiques
 ```
 
-Ouvrez ensuite **http://localhost:3000** dans votre navigateur.
-
-Au premier lancement, la base `data/ardenval.db` est créée automatiquement avec les données de démonstration :
-
-| Accès | Identifiants |
-|---|---|
-| Jouer tout de suite | bouton **« ⚔️ Jouer immédiatement »** (compte invité, aucun formulaire) |
-| Compte de démonstration (royaume déjà développé) | **demo** / **demo123** |
-| Royaumes rivaux | 12 royaumes « bots » qui peuplent le classement et progressent seuls |
-
-Autres commandes :
-
-| Commande | Rôle |
-|---|---|
-| `npm run dev` | Relance automatique du serveur à chaque modification de fichier |
-| `npm test` | 9 tests automatiques (API, règles, combat, raids, comptes) sur une base en mémoire |
-| `npm run seed` | Recrée les données de démo manquantes (n'efface rien) |
-| `PORT=8080 npm start` | Changer le port |
-
-Pour **repartir de zéro** : arrêtez le serveur et supprimez les fichiers `data/ardenval.db*`.
-
-Pour utiliser la base Supabase en local aussi : créez un fichier `.env` à partir de `.env.example`, puis lancez `node --env-file=.env server/index.js`.
+Pour utiliser Supabase en local : copier `.env.example` en `.env`, puis `node --env-file=.env server/index.js`.
 
 ---
 
-## 2. Tutoriel de démarrage (joueur)
-
-Un **tutoriel interactif** s'ouvre automatiquement à la première partie (bouton **❔** pour le relancer). Les grandes étapes :
-
-1. **Ressources** — Bois 🪵, Pierre 🪨, Nourriture 🌾, Or 🪙 sont produits automatiquement, même hors-ligne (jusqu'à 8 h). La barre du haut montre le stock, la production par minute et le remplissage des entrepôts.
-2. **Construire** — Onglet *Royaume* : améliorez la **Scierie** (quête 1), construisez la **Carrière** (quête 2). Les bâtiments ne peuvent dépasser l'**Hôtel de ville** que d'un niveau : améliorez-le régulièrement. Au niveau 5 de l'Hôtel de ville, vous obtenez un 2ᵉ chantier simultané.
-3. **Population** — Les habitants paient l'impôt et deviennent vos soldats. Gardez la **nourriture nette positive**, sinon c'est la famine : les troupes désertent.
-4. **Quêtes** — Suivez les 16 chapitres de la quête principale (récompenses généreuses) + 3 quêtes du jour renouvelées à minuit. Une pastille dorée signale une récompense à réclamer.
-5. **Armée** — Construisez la **Caserne** : Paysans (niv. 1), Archers (niv. 2), Épéistes (niv. 3), Chevaliers (niv. 5). La **forge** améliore chaque unité de +10 % par niveau.
-6. **Carte** — Explorez les cases « ? » voisines des terres connues : gisements à collecter (se régénèrent en 10 min), villages à rallier (or) ou annexer (combat), ruines à fouiller (trésor ou spectres), camps ennemis (niv. 1 à 5) à détruire. Avant chaque assaut, la fenêtre d'attaque compare votre puissance à celle de l'ennemi.
-7. **Défense** — Des raids sont annoncés **2 minutes à l'avance** (bandeau rouge). Recrutez et montez votre **Mur d'enceinte** (+10 % défense/vie par niveau). Sans aucun soldat, le royaume est pillé.
-8. **Marché** — Échangez vos surplus ; chaque niveau de Marché améliore le taux. Un marchand ambulant propose parfois une offre exceptionnelle de 3 minutes.
-9. **Compte** — En invité, la partie est liée au navigateur. Menu ⚙️ → *Créer mon compte* pour la retrouver partout (progression conservée).
-
-La sauvegarde est **automatique** : chaque action est enregistrée en base, l'état est resynchronisé toutes les 30 s, et la partie se recharge seule à la prochaine visite.
-
----
-
-## 3. Arborescence détaillée
+## 3. Arborescence
 
 ```
 ardenval/
-├── package.json                  Scripts npm, dépendances (express, pg), Node 22
-├── vercel.json                   Configuration Vercel (fichiers statiques + fonction API)
-├── .env.example                  Modèle des variables d'environnement (DATABASE_URL)
-├── README.md                     Ce document
-├── .gitignore
-├── api/
-│   └── index.js                  Point d'entrée Vercel : exporte l'application Express
-├── data/                         Base SQLite locale (créée au premier lancement)
+├── api/index.js                      Point d'entrée Vercel (exporte l'app Express)
+├── vercel.json, package.json, .env.example
 ├── server/
-│   ├── app.js                    Application Express : sécurité, statiques, API, erreurs
-│   ├── index.js                  Démarrage local (npm start)
-│   ├── db.js                     Deux moteurs (PostgreSQL / SQLite), schéma, transactions
-│   ├── repo.js                   Toutes les requêtes SQL
-│   ├── seed.js                   Données de démo, progression des bots, préparation de la base
-│   ├── middleware/
-│   │   └── auth.js               Authentification par jeton (en-tête Bearer)
-│   ├── routes/
-│   │   ├── auth.js               Invité, inscription, connexion, déconnexion, anti brute-force
-│   │   ├── game.js               Toutes les actions de jeu
-│   │   └── social.js             Classement, rapports, notifications, flux temps réel
+│   ├── app.js / index.js             Application Express / démarrage local
+│   ├── db.js / repo.js               PostgreSQL ou SQLite / requêtes SQL
+│   ├── seed.js                       Compte demo, 12 royaumes rivaux, préparation de la base
+│   ├── data/questions.js             64 énigmes AVEC réponses (jamais envoyées au navigateur)
 │   ├── services/
-│   │   ├── engine.js             Moteur : simulation du temps, bâtiments, armée, commerce, carte
-│   │   ├── combat.js             Combat automatique par manches (volée + mêlée)
-│   │   ├── events.js             Événements aléatoires et raids ennemis
-│   │   ├── map.js                Génération procédurale de la carte, brouillard de guerre
-│   │   ├── quests.js             Quêtes principales, quotidiennes, succès, statistiques
-│   │   ├── kingdomStore.js       Charger → mettre à jour → agir → sauvegarder (atomique)
-│   │   ├── view.js               État public envoyé au navigateur
-│   │   └── accounts.js           Hachage scrypt, jetons, création de joueur
-│   └── utils/
-│       ├── rng.js                Aléatoire déterministe (cartes reproductibles), tirages pondérés
-│       ├── errors.js             Erreurs métier lisibles par le joueur
-│       └── async.js              Gestion des erreurs des routes asynchrones
+│   │   ├── worldgen.js               Génération procédurale (bruit, rivières, lieux, armées)
+│   │   ├── combat.js                 Combat automatique (phases, triangle, capacités de boss, donjons)
+│   │   ├── engine.js                 Temps, bâtiments, armée, héros, carte, migration des sauvegardes
+│   │   ├── events.js                 25 événements aléatoires et raids
+│   │   ├── quests.js                 Quêtes, XP, niveaux, succès, récompenses
+│   │   ├── riddles.js                Énigmes (tirage, vérification, bonus/malus)
+│   │   ├── market.js                 Marché dynamique partagé
+│   │   ├── view.js                   État public filtré par le brouillard
+│   │   ├── kingdomStore.js           Charger → mettre à jour → agir → sauvegarder (transaction + verrou)
+│   │   └── accounts.js               Comptes, mots de passe (scrypt), jetons
+│   ├── routes/ (auth, game, social)  API REST
+│   └── middleware/auth.js, utils/    Authentification, aléatoire, erreurs
 ├── public/
-│   ├── index.html                Écran d'accueil, interface de jeu, modale, tiroir, tutoriel
-│   ├── shared/                   Code commun serveur + navigateur
-│   │   ├── gameData.js           Données : bâtiments, unités, ennemis, quêtes, succès, événements
-│   │   └── rules.js              Formules pures : coûts, durées, production, puissance, score
-│   ├── css/style.css             Thème médiéval, responsive PC/mobile, animations
+│   ├── index.html, css/style.css
+│   ├── shared/                       Règles communes serveur + navigateur
+│   │   ├── gameData.js               Bâtiments, unités, héros, terrains, lieux, reliques, succès
+│   │   ├── rules.js                  Formules : coûts, production, bonus, puissance, progression 1→50
+│   │   └── content/                  enemies.js (20 + 10 boss) · quests.js (33) · events.js (25)
 │   └── js/
-│       ├── main.js               Démarrage, navigation, rendu, minuteurs, suivi en direct, compte
-│       ├── api.js                Client HTTP de l'API
-│       ├── store.js              État client + interpolation des ressources
-│       ├── ui.js                 Toasts, modale, formatage, coûts
-│       ├── tutorial.js           Tutoriel interactif
-│       └── views/
-│           ├── kingdom.js        Bâtiments, chantiers, population, économie
-│           ├── army.js           Recrutement, forge, démobilisation
-│           ├── map.js            Carte, exploration, expéditions, fenêtre d'attaque
-│           ├── quests.js         Quêtes principales et quotidiennes
-│           ├── market.js         Échanges et marchand ambulant
-│           ├── reports.js        Rapports de bataille détaillés
-│           ├── achievements.js   Succès et statistiques
-│           ├── ranking.js        Classement
-│           └── _helpers.js       Formateurs partagés
-└── tests/
-    └── game.test.js              Tests automatiques (node:test)
+│       ├── main.js, api.js, store.js, ui.js, tutorial.js
+│       └── views/                    city (cité SVG) · kingdom · army · map (canvas) · quests · market · reports · achievements · ranking
+└── tests/game.test.js
 ```
 
 ---
 
-## 4. Architecture et choix techniques
+## 4. Algorithmes
 
-**Serveur autoritaire, calcul « paresseux ».** Aucun minuteur ne tourne par joueur. À chaque requête, `engine.update()` rattrape le temps écoulé depuis la dernière sauvegarde : production, fins de chantier (dans l'ordre chronologique, pour que la production change au bon moment), croissance, famine, événements et raids. C'est exact, très économe et ça fonctionne hors-ligne. Le navigateur ne fait qu'**interpoler** les compteurs pour l'animation ; il ne peut pas tricher.
+**Génération de la carte** (`worldgen.js`). Deux cartes de bruit de valeur lissé sur 3 octaves (altitude, humidité). Les seuils sont pris par **percentiles** (≈ 9 % de lacs, 13 % de collines, 8 % de montagnes) pour des mondes équilibrés quelle que soit la graine. Les rivières descendent depuis les hauteurs vers la case voisine la plus basse jusqu'à un lac ou au bord. Les lieux sont placés selon leur distance au château : **niveau d'une case = 1 + (distance − 1) × 2,5**, de 1 au centre à 50 aux confins. Les boss sont placés près de leur niveau minimal, sur leur terrain de prédilection (le Kraken dans un lac, le Dragon en montagne…). Le monde est déterministe : il n'est **pas stocké** ; seul l'état des cases modifiées l'est (≈ 4 Ko par royaume).
 
-**Règles partagées.** `public/shared/gameData.js` et `public/shared/rules.js` sont importés à la fois par Node et par le navigateur : une seule source de vérité pour les coûts, durées et formules. Pour équilibrer le jeu, il suffit de modifier ces deux fichiers.
+**Composition des ennemis.** Chaque lieu vise une puissance : `0,45 × puissance attendue(niveau)` × multiplicateur (camp 1, mine 0,9, salles de donjon 0,55 / 0,7 / 0,9, château 1,4, boss 1). Le générateur choisit 1 à 3 types d'ennemis adaptés au lieu et au niveau, puis calcule les effectifs.
 
-**Persistance atomique.** L'état d'un royaume est stocké en JSON dans `kingdoms.state` (le score est dupliqué dans une colonne indexée pour le classement). `kingdomStore.withKingdom()` exécute chargement avec verrou (`SELECT … FOR UPDATE`) → mise à jour → action → succès → sauvegarde dans **une transaction** ; une action refusée n'altère rien.
+**Puissance.** `effectif × √(attaque × vie × (1 + défense/10))`, cohérente avec la loi de Lanchester appliquée par le moteur de combat : deux armées de même puissance s'équilibrent.
 
-**Deux bases, un seul code.** Le SQL est écrit pour PostgreSQL ; `server/db.js` le convertit automatiquement pour SQLite. Si `DATABASE_URL` est définie → Supabase ; sinon → fichier SQLite local. Sur Supabase, les tables sont rangées dans un schéma séparé `ardenval` (RLS activé, inaccessible via les clés publiques), sans toucher aux autres tables du projet.
+**Combat** (`combat.js`). Manche 0 « Volée » (tireurs seuls), manche 1 « Charge » (cavalerie +50 %), puis mêlée (10 manches, 16 contre un boss). Dégâts répartis au prorata des PV adverses, multipliés par le triangle tactique (cavalerie ▶ tireurs ×1,5 ; tireurs ▶ infanterie ×1,25 ; infanterie ▶ cavalerie ×1,35 ; héros ▶ boss ×1,25), réduits par `10 / (10 + défense)`. Les blessures partielles sont conservées. Un boss blessé le reste ; les salles de donjon vaincues aussi.
 
-**Suivi en direct.** Les hébergements serverless coupent les connexions longues : le navigateur interroge donc `/api/poll` toutes les 6 s (et juste après chaque action). Cette route fait avancer le royaume et renvoie les nouvelles notifications (raids, événements, fins de chantier), affichées en toasts. Les royaumes rivaux progressent sans minuteur, à l'ouverture du classement.
+**Progression 1 → 50.** XP pour le niveau suivant : `60 × niveau^1,3` (≈ 200 000 XP au total). Hôtel de ville max. : `2 + 0,4 × niveau` (20 au niveau 45). Puissance attendue : `17 × niveau^1,7`. La table complète est affichée dans l'onglet Succès.
 
-**Combat.** Manche 0 « Volée » (unités à distance uniquement), puis jusqu'à 8 manches de mêlée simultanée. Dégâts = Σ(effectif × attaque) × aléa ±15 %, répartis au prorata des PV de chaque pile, réduits par la défense `× 10 / (10 + déf)`. Les blessures partielles sont conservées. Le mur multiplie défense et vie des défenseurs.
+**Équilibrage vérifié par simulation** (40 combats par cas, joueur « typique » de même niveau) :
 
-**Optimisations.** Petit pool de connexions adapté au serverless, requêtes préparées en cache (SQLite, mode WAL), index sur score/rapports/notifications, purge automatique (50 rapports, 100 notifications par joueur). Côté client : délégation d'événements (un écouteur par vue), barre de ressources mise à jour sans re-rendu, minuteur global unique pour tous les comptes à rebours, re-rendu qui préserve les saisies en cours, onglets lourds (rapports, classement) chargés à la demande, `prefers-reduced-motion` respecté.
+| Niveau | Camp | Château ennemi | Donjon (3 salles) |
+|---|---|---|---|
+| 10 | 100 % de victoires, ~20 % de pertes | 100 %, ~47 % de pertes | 100 %, ~25 % |
+| 30 | 100 %, ~26 % | 100 %, ~45 % | 100 %, ~54 % |
+| 50 | 100 %, ~25 % | 100 %, ~51 % | 100 %, ~32 % |
 
-**Sécurité.** Mots de passe hachés avec scrypt + sel, comparaison en temps constant, jetons aléatoires de 192 bits, limitation des tentatives de connexion, validation de toutes les entrées côté serveur, échappement HTML systématique côté client, en-têtes de sécurité, taille des requêtes limitée.
+Boss : dangereux à niveau égal (15 à 75 % de pertes ; Dragon et Sorcière ~70 %), nettement plus abordables 5 à 10 niveaux plus tard.
+
+**Marché.** Prix en or pour 100 unités, communs à tous les joueurs (table `meta`). Tendance sinusoïdale (cycles de 2 à 4 h, ±18 %) ; chaque échange déplace le prix d'un facteur `e^(quantité / 25 000)` ; retour vers la tendance (demi-vie ~10 min) ; commission de 20 % à 4 %.
+
+**Énigmes.** La question est tirée à la première ouverture et mémorisée sur la case. Une seule tentative. Récompense : `ressources × difficulté (1 ; 1,8 ; 3) × (1 + 0,25 × niveau)` + XP. Malus : 5 % d'une ressource (plafonné).
+
+**Sauvegardes.** Calcul paresseux du temps écoulé (hors-ligne plafonné à 8 h), transaction + verrou de ligne par joueur, migration automatique des parties de la version 1 (bâtiments, armée, ressources et succès conservés ; nouvelle grande carte offerte).
 
 ---
 
-## 5. API REST
+## 5. API (extraits)
 
 Toutes les routes `/api/game/*` exigent `Authorization: Bearer <jeton>` et renvoient `{ state, result }`.
 
-| Méthode | Route | Corps | Rôle |
-|---|---|---|---|
-| POST | `/api/auth/guest` | — | Crée un compte invité et son royaume |
-| POST | `/api/auth/register` | `username, password, kingdomName?` | Inscription (ou conversion de l'invité connecté) |
-| POST | `/api/auth/login` | `username, password` | Connexion |
-| POST | `/api/auth/logout` | — | Déconnexion |
-| GET | `/api/auth/me` | — | Joueur courant |
-| GET | `/api/game/state` | — | État complet à jour |
-| POST | `/api/game/build` | `building` | Construire / améliorer |
-| POST | `/api/game/build/cancel` | `building` | Annuler (remboursement 80 %) |
-| POST | `/api/game/villagers` | `count` | Accueillir des habitants |
-| POST | `/api/game/recruit` | `unit, count` | Recruter des soldats |
-| POST | `/api/game/dismiss` | `unit, count` | Démobiliser |
-| POST | `/api/game/upgrade-unit` | `unit` | Forge |
-| POST | `/api/game/trade` | `from, to, amount` | Échange au marché |
-| POST | `/api/game/merchant` | — | Accepter l'offre du marchand |
-| POST | `/api/game/explore` | `x, y` | Explorer une case |
-| POST | `/api/game/map-action` | `x, y, action, army?` | `collect`, `attack`, `ally`, `annex`, `search` |
-| POST | `/api/game/claim` | `kind (main/daily), id` | Réclamer une quête |
-| POST | `/api/game/rename` | `name` | Renommer le royaume |
-| POST | `/api/game/reset` | — | Recommencer une partie |
-| GET | `/api/leaderboard` | — | Classement (top 50 + votre rang) |
-| GET | `/api/reports` | — | 30 derniers rapports de bataille |
-| GET | `/api/notifications` | — | Historique + nombre de non-lues |
-| POST | `/api/notifications/read` | — | Tout marquer comme lu |
-| GET | `/api/poll?after=ID` | — | État à jour + notifications plus récentes que `ID` |
-| GET | `/api/health` | — | Santé du serveur |
+| Méthode | Route | Corps |
+|---|---|---|
+| POST | `/api/game/explore` | `x, y` |
+| POST | `/api/game/map-action` | `x, y, action, payload` — actions : `collect`, `attack`, `ally`, `annex`, `search`, `embassy`, `route`, `caravan` (`{give, qty}`), `riddle-open`, `riddle-answer` (`{answer}`). Pour `attack`/`annex` : `payload = { army: {…}, hero: true }` |
+| GET / POST | `/api/game/market` | — / `res, side (buy/sell), qty` |
+| POST | `/api/game/build`, `/build/cancel`, `/recruit`, `/dismiss`, `/upgrade-unit`, `/villagers`, `/hero/rename`, `/merchant`, `/claim` (`kind: main/side/daily`, `id`), `/rename`, `/reset` | |
+| GET | `/api/poll?after=ID`, `/api/leaderboard`, `/api/reports`, `/api/notifications` | |
 
 ---
 
-## 6. Mise en ligne sur Vercel
+## 6. Mise en ligne (Vercel + Supabase)
 
-Le projet est prêt pour Vercel : les fichiers de `public/` sont servis par le CDN, et toutes les routes `/api/*` passent par la fonction `api/index.js`.
+1. Variable `DATABASE_URL` dans Vercel → Settings → Environment Variables : adresse **Transaction pooler** (port 6543) de Supabase.
+2. Chaque `git push` sur `main` redéploie automatiquement.
+3. Vérification : `/api/health` doit afficher `"db":"postgres"`.
 
-1. **Base de données** — Le schéma `ardenval` est déjà créé dans le projet Supabase « Artisan Relance » (sinon, il est créé automatiquement au premier appel). Dans Supabase : bouton **Connect** → onglet **Transaction pooler** → copiez l'URI (port **6543**) et remplacez `[YOUR-PASSWORD]` par le mot de passe de la base.
-2. **Vercel** — *Add New… → Project* → importez le dépôt GitHub `ardenval`. Framework : **Other**. Ne changez rien d'autre.
-3. **Variable d'environnement** — avant de cliquer sur *Deploy* (ou ensuite dans *Settings → Environment Variables*, puis *Redeploy*) : `DATABASE_URL` = l'URI copiée à l'étape 1.
-4. Ouvrez l'URL fournie par Vercel : la première requête crée le compte demo et les 12 rivaux. Vérification : `https://votre-url/api/health` doit afficher `"db":"postgres"`.
-
-Sans `DATABASE_URL`, la fonction refuse de démarrer avec un message explicite (sur Vercel, un fichier SQLite serait effacé à chaque redémarrage).
-
-Le jeu fonctionne aussi sur n'importe quel hébergeur Node classique (Render, Railway, VPS) : `npm start`, avec ou sans `DATABASE_URL`.
+Les tables vivent dans le schéma `ardenval` (RLS activé, inaccessible via les clés publiques).
 
 ---
 
-## 7. Personnaliser le jeu
+## 7. Personnaliser
 
 | Je veux… | Fichier |
 |---|---|
-| Changer coûts, productions, durées, niveaux max | `public/shared/gameData.js` (`BUILDINGS`, `UNITS`) |
-| Rendre le jeu plus rapide / plus lent | `public/shared/gameData.js` → `GAME` et `baseTime` |
-| Ajouter une quête ou un succès | `public/shared/gameData.js` → `MAIN_QUESTS`, `DAILY_QUEST_POOL`, `ACHIEVEMENTS` |
-| Ajouter un événement aléatoire | `RANDOM_EVENTS` + un `case` dans `server/services/events.js` |
-| Modifier l'équilibre des combats | `server/services/combat.js` |
-| Changer les couleurs / polices | variables `:root` de `public/css/style.css` |
+| Coûts, productions, unités, héros, reliques | `public/shared/gameData.js` |
+| Ennemis, boss et capacités | `public/shared/content/enemies.js` (+ effets dans `server/services/combat.js`) |
+| Quêtes et scénario | `public/shared/content/quests.js` |
+| Événements | `public/shared/content/events.js` + `server/services/events.js` |
+| Énigmes | `server/data/questions.js` |
+| Difficulté globale | `rules.expectedPower` et `worldgen.enemyTargetPower` |
 
----
-
-## 8. Originalité
-
-Ardenval est une création originale : univers, noms, textes, règles, formules, interface et icônes (emojis Unicode) ont été conçus pour ce projet. Il s'inspire seulement du **genre** des jeux de gestion médiévale, sans reprendre de nom, d'image, de musique, de texte ni de mécanique propriétaire d'un jeu existant.
-
-Licence : MIT.
+Ardenval est une création originale : univers, noms, textes, règles, illustrations et algorithmes ont été conçus pour ce projet, sans reprendre d'élément protégé d'un jeu existant. Licence : MIT.

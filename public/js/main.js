@@ -9,7 +9,7 @@
  *  - Suivi en direct par interrogation régulière (/api/poll, compatible Vercel)
  * ============================================================================
  */
-import { RESOURCES, RESOURCE_INFO, ENEMY_UNITS } from '/shared/gameData.js';
+import { RESOURCES, RESOURCE_INFO, ENEMIES } from '/shared/gameData.js';
 import { formatDuration, canAfford } from '/shared/rules.js';
 import { auth, get, post } from './api.js';
 import { store } from './store.js';
@@ -40,6 +40,17 @@ const ctx = {
   game: () => store.game,
   res: () => store.liveResources(),
   rerender: () => renderView(),
+  tick: () => tickTimers(false),
+  /** Petite fenêtre de saisie (renommer…). */
+  prompt(title, value, onOk) {
+    openModal(`<h2>${esc(title)}</h2><form id="pr-form" class="stack"><input id="pr-in" maxlength="40" value="${esc(value)}"/>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" id="pr-no">Annuler</button><button class="btn btn-primary">Valider</button></div></form>`, (root) => {
+      const input = root.querySelector('#pr-in');
+      input.focus(); input.select();
+      root.querySelector('#pr-no').addEventListener('click', closeModal);
+      root.querySelector('#pr-form').addEventListener('submit', (e) => { e.preventDefault(); const v = input.value.trim(); closeModal(); if (v) onOk(v); });
+    });
+  },
   go: (v) => navigate(v),
   toast,
   val: (id) => document.getElementById(id)?.value,
@@ -156,7 +167,11 @@ function hideLoader() {
 store.subscribe(() => {
   if ($('#game-screen').hidden) return;
   renderChrome();
-  if (!STATIC_VIEWS.has(store.view)) renderView();
+  if (STATIC_VIEWS.has(store.view)) return;
+  // Les vues qui savent se mettre à jour elles-mêmes (carte) évitent un rendu complet.
+  const v = VIEWS[store.view];
+  if (v.refresh && v.refresh($('#view'), store.game, store.liveResources(), ctx)) return;
+  renderView();
 });
 
 /** En-tête, bandeaux, pastille de quête. */
@@ -165,7 +180,11 @@ function renderChrome() {
   $('#kingdom-name').textContent = g.name;
   $('#player-name').textContent = store.player?.username || '';
   $('#score').textContent = fmt(g.score);
-  const questReady = (g.mainQuest && g.mainQuest.done) || g.dailyQuests.some((d) => d.done && !d.claimed);
+  $('#lvl').textContent = g.level;
+  $('#xpbar').style.width = g.xpNext ? `${Math.min(100, (g.xp / g.xpNext) * 100)}%` : '100%';
+  $('#xptext').textContent = g.xpNext ? `${fmt(g.xp)} / ${fmt(g.xpNext)} XP` : 'Niveau maximal';
+  const qs = g.quests;
+  const questReady = (qs.main && qs.main.done) || qs.daily.some((d) => d.done && !d.claimed) || qs.side.some((d) => d.done && !d.claimed);
   $('#quest-dot').hidden = !questReady;
   renderBanners(g);
   updateResbar();
@@ -173,8 +192,14 @@ function renderChrome() {
 
 function renderBanners(g) {
   let html = '';
+  if (g.buffs.length) {
+    html += `<div class="buffs">${g.buffs.map((b) => {
+      const good = Object.values(b.mods).every((v) => v > 0);
+      return `<span class="buff ${good ? 'good' : 'bad'}" title="${esc(b.title)}">${b.icon} ${esc(b.title)} · <b data-countdown="${g.serverTime + b.remaining * 1000}">${formatDuration(b.remaining)}</b></span>`;
+    }).join('')}</div>`;
+  }
   if (g.pendingRaid) {
-    const enemies = Object.entries(g.pendingRaid.army).map(([u, n]) => `${ENEMY_UNITS[u].icon} ${n}`).join(' · ');
+    const enemies = Object.entries(g.pendingRaid.army).map(([u, n]) => `${ENEMIES[u].icon} ${n}`).join(' · ');
     html += `<div class="banner banner-danger"><span style="font-size:1.6rem">🚩</span>
       <div class="grow"><b>Raid en approche !</b> Arrivée dans <b data-countdown="${g.serverTime + g.pendingRaid.eta * 1000}">${formatDuration(g.pendingRaid.eta)}</b>
       — puissance ennemie ≈ <b>${fmt(g.pendingRaid.power)}</b> (vous : ${fmt(g.armyPower)}, mur +${Math.round(g.wallBonus * 100)} %)<br><span class="muted">${enemies}</span></div>
@@ -183,7 +208,7 @@ function renderBanners(g) {
   if (g.merchantOffer) {
     const o = g.merchantOffer;
     html += `<div class="banner banner-gold"><span style="font-size:1.6rem">🐫</span>
-      <div class="grow"><b>Marchand ambulant :</b> ${fmt(o.getAmount)} ${RESOURCE_INFO[o.get].icon} contre ${fmt(o.giveAmount)} ${RESOURCE_INFO[o.give].icon}
+      <div class="grow"><b>${esc(o.by || 'Marchand ambulant')} :</b> ${fmt(o.getAmount)} ${RESOURCE_INFO[o.get].icon} contre ${fmt(o.giveAmount)} ${RESOURCE_INFO[o.give].icon}
       — repart dans <b data-countdown="${o.expires}">${o.remaining} s</b></div>
       <button class="btn btn-sm btn-gold" data-nav="market">Voir l’offre</button></div>`;
   }

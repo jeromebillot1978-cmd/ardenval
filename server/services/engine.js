@@ -2,103 +2,115 @@
  * ============================================================================
  *  Moteur de jeu : simulation du temps et actions du joueur
  * ============================================================================
- *  Principe « calcul paresseux » : on ne fait pas tourner une boucle par
- *  joueur. À chaque requête, update() rattrape le temps écoulé depuis la
- *  dernière mise à jour (production, constructions terminées, croissance,
- *  famine, événements, raids). C'est exact, économe et ça fonctionne aussi
- *  hors-ligne (plafonné à 8 h).
+ *  Calcul « paresseux » : à chaque requête, update() rattrape le temps écoulé
+ *  (production, chantiers, croissance, famine, caravanes, bonus temporaires,
+ *  événements, raids). Exact, économe, fonctionne hors-ligne (plafond 8 h).
  *
- *  Les actions (construire, recruter, explorer…) modifient l'état et lèvent
- *  une GameError en cas de règle non respectée. `ctx` collecte les
- *  notifications et rapports, enregistrés après la sauvegarde.
+ *  Les actions lèvent une GameError si une règle n'est pas respectée ;
+ *  `ctx` collecte notifications et rapports, enregistrés avec la sauvegarde.
  * ============================================================================
  */
 import {
-  GAME, RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, RESOURCE_VALUE, RESOURCE_INFO, UNIT_ORDER,
+  GAME, RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, RESOURCE_INFO, RESOURCE_VALUE, UNIT_ORDER, RELICS, HERO, BOSSES,
 } from '../../public/shared/gameData.js';
 import {
   buildingCost, buildingTime, productionRates, storageCap, popCap, population, buildSlots,
-  canAfford, marketEfficiency, unitUpgradeCost, exploreCost, formatDuration, maxAllowedLevel,
+  canAfford, unitUpgradeCost, exploreCost, formatDuration, maxAllowedLevel, distanceFromCastle, mapCenter,
 } from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
-import { generateMap, idx, inBounds, isFrontier, resourceReady, villageArmy } from './map.js';
-import { simulateBattle, playerSide, enemySide, applyLosses } from './combat.js';
+import { getWorld, idx, xy, inBounds, makeArmy, enemyTargetPower } from './worldgen.js';
+import { simulateBattle, simulateGauntlet, playerSide, enemySide, bossSide, applyLosses } from './combat.js';
 import { scheduleNextEvent, triggerRandomEvent, resolveRaid } from './events.js';
-import { bump, ensureDaily, rollDaily, grant, rewardText } from './quests.js';
+import { bump, ensureDaily, rollDaily, grant, rewardText, addXp } from './quests.js';
+import { openRiddle, answerRiddle } from './riddles.js';
 
 /* -------------------------------------------------------------------------- */
-/*  Création                                                                   */
+/*  Création et migration                                                      */
 /* -------------------------------------------------------------------------- */
+function freshMap(seed) {
+  const N = GAME.mapSize;
+  const c = mapCenter();
+  const explored = new Array(N * N).fill(0);
+  for (let y = c - 2; y <= c + 2; y++) for (let x = c - 2; x <= c + 2; x++) explored[idx(x, y)] = 1;
+  return { seed, explored, known: [], tiles: {} };
+}
 
-/** Crée l'état initial d'un royaume. */
+/** État initial d'un royaume. */
 export function createKingdom(playerId, name, seed, now = Date.now()) {
   const state = {
-    version: 1,
-    name,
-    createdAt: now,
-    lastUpdate: now,
+    version: GAME.version,
+    name, createdAt: now, lastUpdate: now,
+    level: 1, xp: 0,
     resources: { ...GAME.startResources },
     buildings: { ...GAME.startBuildings },
     queue: [],
-    villagers: GAME.startVillagers,
-    villagerAcc: 0,
+    villagers: GAME.startVillagers, villagerAcc: 0,
     army: Object.fromEntries(UNIT_ORDER.map((u) => [u, 0])),
     unitLevels: Object.fromEntries(UNIT_ORDER.map((u) => [u, 0])),
+    hero: { name: HERO.defaultName, woundedUntil: 0 },
     bonuses: { prod: 0, gold: 0, pop: 0 },
-    map: generateMap(seed),
-    stats: {},
-    daily: null,
-    mainQuestIndex: 0,
-    mainQuestNotified: null,
-    achievements: [],
-    nextEventAt: 0,
-    pendingRaid: null,
-    merchantOffer: null,
+    income: { wood: 0, stone: 0, food: 0, gold: 0 },
+    relics: [], titles: [], buffs: [], caravans: [],
+    map: freshMap(seed),
+    stats: { level: 1 }, daily: null,
+    mainQuestIndex: 0, mainQuestNotified: null, sideClaimed: [],
+    achievements: [], riddlesSeen: [],
+    nextEventAt: now + 90000, pendingRaid: null, merchantOffer: null,
     tutorialDone: false,
   };
   rollDaily(state, playerId, now);
-  scheduleNextEvent(state, now);
-  state.nextEventAt = now + 90000; // premier événement après 90 s
+  return state;
+}
+
+/**
+ * Migration des sauvegardes de la version 1 : on conserve bâtiments,
+ * ressources, armée, statistiques et succès ; on attribue un niveau selon
+ * la progression et on offre la nouvelle grande carte.
+ */
+export function migrate(state, playerId, now) {
+  if (state.version >= GAME.version) return state;
+  const seed = (state.map?.seed || playerId * 7919) >>> 0;
+  const levels = Object.values(state.buildings).reduce((s, l) => s + l, 0);
+  Object.assign(state, {
+    version: GAME.version,
+    level: Math.max(1, Math.min(20, Math.floor(levels / 2.5))), xp: 0,
+    hero: { name: HERO.defaultName, woundedUntil: 0 },
+    income: { wood: 0, stone: 0, food: 0, gold: 0 },
+    relics: [], titles: [], buffs: [], caravans: [], sideClaimed: [], riddlesSeen: [],
+    map: freshMap(seed),
+    mainQuestIndex: Math.min(state.mainQuestIndex || 0, 6),
+    mainQuestNotified: null,
+  });
+  state.stats.level = state.level;
+  ensureDaily(state, playerId, now);
+  if (state.daily && !state.daily.claimed) state.daily.claimed = [];
   return state;
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Simulation du temps                                                        */
 /* -------------------------------------------------------------------------- */
-
-/** Fait avancer production, consommation et croissance de `sec` secondes. */
-function advance(state, sec, ctx) {
+function advance(state, sec, ctx, at) {
   if (sec <= 0) return;
-  const rates = productionRates(state);
+  const rates = productionRates(state, at);
   const cap = storageCap(state);
   const r = state.resources;
-
-  // Bois, pierre, or : plafonnés par l'entrepôt (on ne retire jamais un surplus existant).
   for (const res of ['wood', 'stone', 'gold']) {
     const next = r[res] + (rates[res] * sec) / 60;
     r[res] = Math.max(r[res], Math.min(cap, next));
   }
-
-  // Nourriture : peut manquer → désertion.
   const nextFood = r.food + (rates.food * sec) / 60;
-  if (nextFood >= 0) {
-    r.food = rates.food > 0 ? Math.max(r.food, Math.min(cap, nextFood)) : nextFood;
-  } else {
-    r.food = 0;
-    starve(state, -nextFood, ctx);
-  }
+  if (nextFood >= 0) r.food = rates.food > 0 ? Math.max(r.food, Math.min(cap, nextFood)) : nextFood;
+  else { r.food = 0; starve(state, -nextFood, ctx); }
 
-  // Croissance naturelle de la population.
-  if (r.food > 0 && rates.food > 0 && population(state) < popCap(state)) {
+  const pc = popCap(state, at);
+  if (r.food > 0 && rates.food > 0 && population(state) < pc) {
     state.villagerAcc += sec / GAME.villagerGrowthSeconds;
-    const born = Math.min(Math.floor(state.villagerAcc), popCap(state) - population(state));
+    const born = Math.min(Math.floor(state.villagerAcc), pc - population(state));
     if (born > 0) { state.villagers += born; state.villagerAcc -= born; }
-  } else {
-    state.villagerAcc = 0;
-  }
+  } else state.villagerAcc = 0;
 }
 
-/** Famine : les soldats désertent (les moins chers d'abord), puis les habitants partent. */
 function starve(state, deficit, ctx) {
   let toLose = Math.ceil(deficit / 6);
   const lost = {};
@@ -113,40 +125,42 @@ function starve(state, deficit, ctx) {
     lost.villagers = n;
   }
   if (Object.keys(lost).length) {
-    const txt = Object.entries(lost).map(([k, n]) => `${n} ${k === 'villagers' ? 'habitants' : UNITS[k].name.toLowerCase() + 's'}`).join(', ');
+    const txt = Object.entries(lost).map(([k, n]) => `${n} ${k === 'villagers' ? 'habitants' : `${UNITS[k].name.toLowerCase()}s`}`).join(', ');
     ctx.notify('danger', '🍞 Famine !', `Faute de nourriture, ${txt} ont quitté le royaume. Améliorez vos fermes ou démobilisez des troupes.`);
   }
 }
 
-/** Termine une construction. */
 function completeBuild(state, item, ctx) {
   state.buildings[item.building] = item.level;
   state.stats.upgradesDone = (state.stats.upgradesDone || 0) + 1;
+  addXp(state, Math.round(8 * Math.pow(item.level, 1.3)), ctx);
   ctx.notify('success', 'Construction terminée', `${BUILDINGS[item.building].icon} ${BUILDINGS[item.building].name} atteint le niveau ${item.level}.`);
 }
 
-/**
- * Rattrape tout le temps écoulé jusqu'à `now`.
- * Les constructions sont terminées dans l'ordre chronologique, pour que la
- * production change exactement au bon moment.
- */
+/** Rattrape tout le temps écoulé jusqu'à `now`. */
 export function update(state, now, ctx, playerId) {
+  migrate(state, playerId, now);
   let t = Math.max(state.lastUpdate, now - GAME.maxOfflineSeconds * 1000);
   state.queue.sort((a, b) => a.end - b.end);
   while (state.queue.length && state.queue[0].end <= now) {
     const item = state.queue.shift();
     const at = Math.max(t, item.end);
-    advance(state, (at - t) / 1000, ctx);
+    advance(state, (at - t) / 1000, ctx, at);
     t = at;
     completeBuild(state, item, ctx);
   }
-  advance(state, (now - t) / 1000, ctx);
+  advance(state, (now - t) / 1000, ctx, now);
 
-  // Raid arrivé ?
+  // Caravanes arrivées
+  for (const c of state.caravans.filter((x) => x.arrive <= now)) {
+    state.resources[c.get] += c.getQty;
+    ctx.notify('success', '🐪 Caravane de retour', `Votre caravane revient de ${c.to} avec ${c.getQty} ${RESOURCE_INFO[c.get].name.toLowerCase()}.`);
+  }
+  state.caravans = state.caravans.filter((x) => x.arrive > now);
+  state.buffs = (state.buffs || []).filter((b) => b.until > now);
+
   if (state.pendingRaid && now >= state.pendingRaid.at) resolveRaid(state, now, ctx);
-  // Offre du marchand expirée ?
   if (state.merchantOffer && now >= state.merchantOffer.expires) state.merchantOffer = null;
-  // Événement aléatoire (un seul rattrapé au maximum).
   if (now >= state.nextEventAt) {
     triggerRandomEvent(state, now, ctx);
     scheduleNextEvent(state, now);
@@ -158,8 +172,6 @@ export function update(state, now, ctx, playerId) {
 /* -------------------------------------------------------------------------- */
 /*  Outils                                                                     */
 /* -------------------------------------------------------------------------- */
-
-/** Débite un coût après vérification. */
 function pay(state, cost) {
   if (!canAfford(state.resources, cost)) {
     const missing = RESOURCES.filter((r) => state.resources[r] < (cost[r] || 0))
@@ -168,14 +180,18 @@ function pay(state, cost) {
   }
   for (const r of RESOURCES) state.resources[r] -= cost[r] || 0;
 }
-
 const intIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const scale = (level, mult = 1) => Math.pow(1.13, level - 1) * mult;
+/** Butin type, mis à l'échelle du niveau. */
+const lootFor = (level, mult) => ({
+  wood: Math.round(120 * scale(level, mult)), stone: Math.round(90 * scale(level, mult)),
+  food: Math.round(100 * scale(level, mult)), gold: Math.round(60 * scale(level, mult)),
+});
+const battleXp = (level, mult = 1) => Math.round((15 + level * 12) * mult);
 
 /* -------------------------------------------------------------------------- */
 /*  Bâtiments                                                                  */
 /* -------------------------------------------------------------------------- */
-
-/** Lance la construction / l'amélioration d'un bâtiment. */
 export function startBuild(state, id, now, ctx) {
   const b = BUILDINGS[id];
   assert(b, 'Bâtiment inconnu.');
@@ -185,7 +201,11 @@ export function startBuild(state, id, now, ctx) {
     : 'Un chantier est déjà en cours (2 chantiers simultanés à l’Hôtel de ville niv. 5).');
   const level = state.buildings[id] + 1;
   assert(level <= b.maxLevel, `${b.name} est déjà au niveau maximum.`);
-  assert(level <= maxAllowedLevel(state, id), `Améliorez d’abord l’Hôtel de ville (niveau ${level - 1} requis).`);
+  if (id === 'townhall') {
+    assert(level <= maxAllowedLevel(state, id), `Votre royaume doit gagner en renommée (niveau ${Math.ceil((level - 2) / 0.4)} requis).`);
+  } else {
+    assert(level <= maxAllowedLevel(state, id), `Améliorez d’abord l’Hôtel de ville (niveau ${level - 1} requis).`);
+  }
   pay(state, buildingCost(id, level));
   const duration = buildingTime(id, level);
   state.queue.push({ building: id, level, start: now, end: now + duration * 1000 });
@@ -193,34 +213,30 @@ export function startBuild(state, id, now, ctx) {
   ctx.notify('info', 'Chantier lancé', `${b.icon} ${b.name} niveau ${level} — fin dans ${formatDuration(duration)}.`);
 }
 
-/** Annule un chantier (remboursement de 80 %). */
 export function cancelBuild(state, id, ctx) {
   const i = state.queue.findIndex((q) => q.building === id);
   assert(i >= 0, 'Aucun chantier à annuler pour ce bâtiment.');
   const [item] = state.queue.splice(i, 1);
   const cost = buildingCost(id, item.level);
   for (const r of RESOURCES) state.resources[r] += Math.floor(cost[r] * 0.8);
-  ctx.notify('info', 'Chantier annulé', `${BUILDINGS[id].name} : 80 % des ressources ont été remboursées.`);
+  ctx.notify('info', 'Chantier annulé', `${BUILDINGS[id].name} : 80 % des ressources remboursées.`);
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Population et armée                                                        */
+/*  Population, armée, héros                                                   */
 /* -------------------------------------------------------------------------- */
-
-/** Accueille de nouveaux habitants (coûte de la nourriture). */
-export function recruitVillagers(state, count) {
-  assert(intIn(count, 1, 500), 'Nombre d’habitants invalide.');
-  assert(population(state) + count <= popCap(state), `Population maximale atteinte (${popCap(state)}). Améliorez l’Hôtel de ville ou la Ferme.`);
+export function recruitVillagers(state, count, now) {
+  assert(intIn(count, 1, 1000), 'Nombre d’habitants invalide.');
+  assert(population(state) + count <= popCap(state, now), `Population maximale atteinte (${popCap(state, now)}). Améliorez l’Hôtel de ville ou la Ferme.`);
   pay(state, { food: GAME.villagerCost.food * count, gold: GAME.villagerCost.gold * count });
   state.villagers += count;
   bump(state, 'villagersRecruited', count);
 }
 
-/** Recrute des soldats : chaque soldat est formé à partir d'un habitant. */
 export function recruitUnits(state, unitId, count, ctx) {
   const u = UNITS[unitId];
   assert(u, 'Unité inconnue.');
-  assert(intIn(count, 1, 500), 'Nombre de soldats invalide.');
+  assert(intIn(count, 1, 1000), 'Nombre de soldats invalide.');
   assert(state.buildings.barracks >= u.barracks, `Caserne niveau ${u.barracks} requise pour les ${u.name.toLowerCase()}s.`);
   assert(Math.floor(state.villagers) >= count + 1, 'Pas assez d’habitants à former (il faut garder au moins 1 habitant).');
   const cost = {};
@@ -233,7 +249,6 @@ export function recruitUnits(state, unitId, count, ctx) {
   ctx.notify('success', 'Recrutement', `${count} ${u.name.toLowerCase()}${count > 1 ? 's' : ''} rejoignent votre armée.`);
 }
 
-/** Démobilise des soldats : ils redeviennent habitants (aucun remboursement). */
 export function dismissUnits(state, unitId, count) {
   assert(UNITS[unitId], 'Unité inconnue.');
   assert(intIn(count, 1, 100000) && state.army[unitId] >= count, 'Effectif insuffisant.');
@@ -241,7 +256,6 @@ export function dismissUnits(state, unitId, count) {
   state.villagers += count;
 }
 
-/** Améliore une unité (forge de la caserne). */
 export function upgradeUnit(state, unitId, ctx) {
   const u = UNITS[unitId];
   assert(u, 'Unité inconnue.');
@@ -251,28 +265,18 @@ export function upgradeUnit(state, unitId, ctx) {
   assert(level <= state.buildings.barracks, `Améliorez la Caserne (niveau ${level} requis).`);
   pay(state, unitUpgradeCost(level));
   state.unitLevels[unitId] = level;
-  ctx.notify('success', 'Forge', `${u.icon} ${u.name} : entraînement niveau ${level} (+${level * 10} % atk/déf/pv).`);
+  ctx.notify('success', 'Forge', `${u.icon} ${u.name} : entraînement niveau ${level} (+${Math.round(level * UNIT_UPGRADE.bonusPerLevel * 100)} % atk/déf/pv).`);
+}
+
+export function renameHero(state, name) {
+  const n = String(name || '').trim().slice(0, 24);
+  assert(n.length >= 2, 'Nom trop court.');
+  state.hero.name = n;
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Commerce                                                                   */
+/*  Offre du marchand ambulant                                                 */
 /* -------------------------------------------------------------------------- */
-
-/** Échange au marché : valeur relative × efficacité du marché. */
-export function trade(state, from, to, amount) {
-  assert(state.buildings.market >= 1, 'Construisez un Marché pour commercer.');
-  assert(RESOURCES.includes(from) && RESOURCES.includes(to) && from !== to, 'Échange invalide.');
-  assert(intIn(amount, 10, 1e7), 'Quantité invalide (minimum 10).');
-  assert(state.resources[from] >= amount, 'Vous n’avez pas assez de cette ressource.');
-  const received = Math.floor(amount * (RESOURCE_VALUE[from] / RESOURCE_VALUE[to]) * marketEfficiency(state));
-  assert(received >= 1, 'Quantité trop faible pour cet échange.');
-  state.resources[from] -= amount;
-  state.resources[to] += received;
-  bump(state, 'trades');
-  return { received };
-}
-
-/** Accepte l'offre exceptionnelle du marchand ambulant. */
 export function acceptMerchant(state, now, ctx) {
   const o = state.merchantOffer;
   assert(o && now < o.expires, 'Le marchand est reparti.');
@@ -284,161 +288,334 @@ export function acceptMerchant(state, now, ctx) {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Carte                                                                      */
+/*  Carte : exploration                                                        */
 /* -------------------------------------------------------------------------- */
+const N = GAME.mapSize;
+/** Vrai si la case touche (8 directions) une case explorée. */
+export function isFrontier(map, x, y) {
+  if (map.explored[idx(x, y)]) return false;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if ((dx || dy) && inBounds(x + dx, y + dy) && map.explored[idx(x + dx, y + dy)]) return true;
+  }
+  return false;
+}
+/** État dynamique d'une case (créé à la demande). */
+const tileState = (state, i) => (state.map.tiles[i] || (state.map.tiles[i] = {}));
 
-/** Explore une case adjacente à la zone connue. */
-export function explore(state, x, y, ctx) {
-  const map = state.map;
+export function explore(state, x, y, now, ctx) {
+  const world = getWorld(state.map.seed);
   assert(Number.isInteger(x) && Number.isInteger(y) && inBounds(x, y), 'Case hors de la carte.');
-  assert(!map.explored[idx(x, y)], 'Case déjà explorée.');
-  assert(isFrontier(map, x, y), 'Vos éclaireurs ne peuvent explorer que les cases voisines des terres connues.');
-  pay(state, exploreCost(x, y));
-  map.explored[idx(x, y)] = 1;
+  const i = idx(x, y);
+  assert(!state.map.explored[i], 'Case déjà explorée.');
+  assert(isFrontier(state.map, x, y), 'Vos éclaireurs ne peuvent explorer que les cases voisines des terres connues.');
+  pay(state, exploreCost(x, y, world.terrain[i], state, now));
+  state.map.explored[i] = 1;
+  state.map.known = state.map.known.filter((k) => k !== i);
   bump(state, 'tilesExplored');
-  const tile = map.tiles[idx(x, y)];
-  const names = { village: 'un village neutre', ruins: 'des ruines', camp: `un camp ennemi (niveau ${tile.lvl})`, resource: 'un gisement' };
-  if (names[tile.t]) ctx.notify('info', '🧭 Découverte', `Vos éclaireurs ont trouvé ${names[tile.t]} en (${x + 1}, ${y + 1}).`);
-  return tile;
+  const p = world.poi.get(i);
+  addXp(state, 4 + Math.round((p?.lvl || 1) * 0.6), ctx);
+  if (!p) return { found: null };
+
+  // Trésor : récompense immédiate.
+  if (p.t === 'treasure') {
+    const loot = lootFor(p.lvl, 1.6);
+    grant(state, loot, ctx);
+    tileState(state, i).done = true;
+    bump(state, 'treasuresFound');
+    ctx.notify('event', '💰 Trésor caché !', `Vos éclaireurs déterrent un coffre : ${rewardText(loot)}.`);
+    return { found: 'treasure', loot };
+  }
+  const labels = { village: 'un village neutre', ruins: 'des ruines', camp: `un camp de brigands (niv. ${p.lvl})`, mine: 'une mine gardée',
+    dungeon: `un donjon : ${p.name}`, enemy: `un château ennemi : ${p.name}`, ally: `un royaume ami : ${p.name}`,
+    boss: `le repaire de ${p.boss?.name}`, riddle: 'une Pierre des énigmes', resource: 'un gisement' };
+  if (labels[p.t]) ctx.notify(p.t === 'boss' ? 'danger' : 'info', '🧭 Découverte', `Vos éclaireurs ont trouvé ${labels[p.t]} en (${x + 1}, ${y + 1}).`);
+  return { found: p.t };
 }
 
-/** Valide et prélève l'armée envoyée par le joueur. */
-function takeArmy(state, requested) {
+/* -------------------------------------------------------------------------- */
+/*  Carte : combats et interactions                                            */
+/* -------------------------------------------------------------------------- */
+/** Valide les troupes envoyées : { army: { peasant: 3, ... }, hero: true }. */
+function takeArmy(state, req, now) {
   const sent = {};
   let total = 0;
   for (const u of UNIT_ORDER) {
-    const n = requested && requested[u] !== undefined ? Number(requested[u]) : state.army[u];
+    const n = req?.army && req.army[u] !== undefined ? Number(req.army[u]) : state.army[u];
     assert(Number.isInteger(n) && n >= 0 && n <= state.army[u], `Effectif invalide pour ${UNITS[u].name}.`);
     if (n > 0) { sent[u] = n; total += n; }
   }
-  assert(total > 0, 'Envoyez au moins une unité.');
-  return sent;
+  const hero = req?.hero !== false && !(state.hero.woundedUntil > now);
+  assert(total > 0 || hero, 'Envoyez au moins une unité ou votre héros.');
+  return { sent, hero };
 }
 
-/** Butin de victoire selon le niveau. */
-function lootFor(level, kind) {
-  const m = Math.pow(level, 1.5);
-  if (kind === 'camp') return { wood: Math.round(120 * m), stone: Math.round(90 * m), food: Math.round(100 * m), gold: Math.round(80 * m) };
-  return { wood: 0, stone: Math.round(60 * m), food: 0, gold: Math.round(120 * m) };
-}
-
-/** Lance un combat sur la carte et applique les conséquences communes. */
-function fight(state, sent, enemyArmy, title, ctx) {
-  const result = simulateBattle(playerSide(sent, state.unitLevels), enemySide(enemyArmy));
+/** Combat contre des ennemis classiques ; applique les pertes et la blessure du héros. */
+function fight(state, req, defenders, now) {
+  const { sent, hero } = takeArmy(state, req, now);
+  const result = simulateBattle(playerSide(sent, state, { hero, now }), defenders);
   applyLosses(state.army, result.attacker.losses);
+  if (result.heroFell) state.hero.woundedUntil = now + HERO.woundSeconds * 1000;
   bump(state, result.winner === 'attacker' ? 'battlesWon' : 'battlesLost');
   return result;
 }
 
+/** Restes d'une armée ennemie après une défaite du joueur (le lieu reste affaibli). */
+function leftovers(result) {
+  const out = {};
+  for (const [k, n] of Object.entries(result.defender.remaining)) if (n > 0 && !k.startsWith('boss:')) out[k] = n;
+  return out;
+}
+
+function victory(state, ctx, { loot, xp, title, message, report, result, x, y }) {
+  grant(state, loot, ctx);
+  result.loot = loot;
+  result.xp = xp;
+  addXp(state, xp, ctx);
+  ctx.notify('battle', `🏆 ${title}`, `${message} Butin : ${rewardText(loot)}.`);
+  ctx.report('battle', report, { ...result, perspective: 'attacker', location: { x, y } });
+}
+function defeat(state, ctx, { title, message, report, result, x, y }) {
+  ctx.notify('danger', `💀 ${title}`, message + (result.heroFell ? ' Votre héros est blessé (3 min de repos).' : ''));
+  ctx.report('battle', report, { ...result, perspective: 'attacker', location: { x, y } });
+}
+
 /**
  * Action sur une case explorée.
- * actions : collect | attack | ally | annex | search
+ * collect · attack · ally · annex · search · embassy · route · caravan · riddle-open · riddle-answer
  */
-export function mapAction(state, x, y, action, armyRequest, now, ctx) {
-  const map = state.map;
+export function mapAction(state, x, y, action, payload, now, ctx) {
+  const world = getWorld(state.map.seed);
   assert(Number.isInteger(x) && Number.isInteger(y) && inBounds(x, y), 'Case hors de la carte.');
-  assert(map.explored[idx(x, y)], 'Explorez d’abord cette case.');
-  const tile = map.tiles[idx(x, y)];
+  const i = idx(x, y);
+  assert(state.map.explored[i], 'Explorez d’abord cette case.');
+  const p = world.poi.get(i);
+  assert(p, 'Il n’y a rien à faire ici.');
+  const ts = tileState(state, i);
 
-  // --- Gisement ---------------------------------------------------------
-  if (action === 'collect') {
-    assert(tile.t === 'resource', 'Rien à collecter ici.');
-    assert(resourceReady(tile, now), 'Le gisement se régénère encore.');
-    state.resources[tile.res] += tile.amt;
-    tile.at = now;
-    bump(state, 'resourcesCollected');
-    return { message: `+${tile.amt} ${RESOURCE_INFO[tile.res].name.toLowerCase()} collectés.` };
-  }
-
-  // --- Camp ennemi -----------------------------------------------------
-  if (action === 'attack') {
-    assert(tile.t === 'camp' && !tile.done, 'Aucun camp à attaquer ici.');
-    const sent = takeArmy(state, armyRequest);
-    const result = fight(state, sent, tile.army, `Camp niveau ${tile.lvl}`, ctx);
-    if (result.winner === 'attacker') {
-      const loot = lootFor(tile.lvl, 'camp');
-      grant(state, loot);
-      result.loot = loot;
-      tile.done = true;
-      delete tile.army;
-      bump(state, 'campsDestroyed');
-      ctx.notify('battle', '🏆 Victoire !', `Le camp niveau ${tile.lvl} est détruit. Butin : ${rewardText(loot)}.`);
-    } else {
-      tile.army = result.defender.remaining; // le camp reste affaibli
-      for (const k of Object.keys(tile.army)) if (!tile.army[k]) delete tile.army[k];
-      ctx.notify('danger', '💀 Défaite', `Vos troupes ont reculé devant le camp niveau ${tile.lvl}. L’ennemi a toutefois subi des pertes.`);
+  switch (`${p.t}:${action}`) {
+    /* ---------------- Gisement */
+    case 'resource:collect': {
+      assert(now - (ts.at || 0) >= GAME.resourceRespawnSeconds * 1000, 'Le gisement se régénère encore.');
+      state.resources[p.res] += p.amt;
+      ts.at = now;
+      bump(state, 'resourcesCollected');
+      addXp(state, 3 + p.lvl, ctx);
+      return { message: `+${p.amt} ${RESOURCE_INFO[p.res].name.toLowerCase()} collectés.` };
     }
-    ctx.report('battle', `${result.winner === 'attacker' ? 'Victoire' : 'Défaite'} — camp ennemi niv. ${tile.lvl}`, { ...result, perspective: 'attacker', location: { x, y } });
-    return { battle: result };
-  }
 
-  // --- Village neutre : alliance pacifique --------------------------------
-  if (action === 'ally') {
-    assert(tile.t === 'village' && !tile.done, 'Aucun village à rallier ici.');
-    pay(state, { gold: 150 * tile.lvl, food: 100 * tile.lvl });
-    tile.done = 'allied';
-    state.bonuses.gold += 0.06 * tile.lvl;
-    state.bonuses.pop += 5 * tile.lvl;
-    bump(state, 'villages');
-    ctx.notify('success', '🤝 Alliance scellée', `Le village vous rejoint : +${6 * tile.lvl} % d’or et +${5 * tile.lvl} population max.`);
-    return { message: 'Alliance conclue.' };
-  }
-
-  // --- Village neutre : annexion par la force -----------------------------
-  if (action === 'annex') {
-    assert(tile.t === 'village' && !tile.done, 'Aucun village à annexer ici.');
-    const sent = takeArmy(state, armyRequest);
-    const result = fight(state, sent, villageArmy(tile.lvl), 'Village', ctx);
-    if (result.winner === 'attacker') {
-      tile.done = 'annexed';
-      state.bonuses.prod += 0.04 * tile.lvl;
-      const loot = { gold: 100 * tile.lvl, food: 150 * tile.lvl };
-      grant(state, loot);
-      result.loot = loot;
-      bump(state, 'villages');
-      ctx.notify('battle', '🏳️ Village annexé', `+${4 * tile.lvl} % de production de bois, pierre et nourriture. Butin : ${rewardText(loot)}.`);
-    } else {
-      ctx.notify('danger', '💀 Annexion ratée', 'La milice villageoise a repoussé vos troupes.');
-    }
-    ctx.report('battle', `${result.winner === 'attacker' ? 'Annexion' : 'Échec'} — village niv. ${tile.lvl}`, { ...result, perspective: 'attacker', location: { x, y } });
-    return { battle: result };
-  }
-
-  // --- Ruines : fouille ---------------------------------------------------
-  if (action === 'search') {
-    assert(tile.t === 'ruins' && !tile.done, 'Ces ruines ont déjà été fouillées.');
-    pay(state, { food: 30 * tile.lvl, gold: 10 * tile.lvl });
-    tile.done = true;
-    bump(state, 'ruinsSearched');
-    const roll = Math.random();
-    if (roll < 0.55) {
-      const loot = lootFor(tile.lvl, 'ruins');
-      grant(state, loot);
-      ctx.notify('event', '💰 Trésor !', `Vous trouvez un coffre oublié : ${rewardText(loot)}.`);
-      return { message: `Trésor découvert : ${rewardText(loot)}.`, loot };
-    }
-    if (roll < 0.85) {
-      const wraiths = { wraith: 4 * tile.lvl };
-      const army = Object.fromEntries(UNIT_ORDER.filter((u) => state.army[u] > 0).map((u) => [u, state.army[u]]));
-      if (!Object.keys(army).length) {
-        ctx.notify('danger', '👻 Embuscade', 'Des spectres surgissent ! Sans escorte, vos fouilleurs s’enfuient les mains vides.');
-        return { message: 'Embuscade : fuite sans butin.' };
-      }
-      const result = fight(state, army, wraiths, 'Ruines', ctx);
+    /* ---------------- Camp de brigands */
+    case 'camp:attack': {
+      assert(!ts.done, 'Ce camp a déjà été détruit.');
+      const result = fight(state, payload, enemySide(ts.army || p.army), now);
+      const ctxInfo = { result, x, y, report: `${result.winner === 'attacker' ? 'Victoire' : 'Défaite'} — camp de brigands niv. ${p.lvl}` };
       if (result.winner === 'attacker') {
-        const loot = lootFor(tile.lvl + 1, 'ruins');
-        grant(state, loot);
-        result.loot = loot;
-        ctx.notify('battle', '👻 Spectres vaincus', `Votre escorte triomphe et rapporte : ${rewardText(loot)}.`);
+        ts.done = true; delete ts.army;
+        bump(state, 'campsDestroyed');
+        victory(state, ctx, { ...ctxInfo, loot: lootFor(p.lvl, 1), xp: battleXp(p.lvl), title: 'Victoire !', message: `Le camp (niv. ${p.lvl}) est rasé.` });
       } else {
-        ctx.notify('danger', '👻 Embuscade', 'Les spectres ont mis votre escorte en déroute.');
+        ts.army = leftovers(result);
+        defeat(state, ctx, { ...ctxInfo, title: 'Défaite', message: 'Vos troupes ont reculé, mais le camp est affaibli.' });
       }
-      ctx.report('battle', `Embuscade dans les ruines — ${result.winner === 'attacker' ? 'victoire' : 'défaite'}`, { ...result, perspective: 'attacker', location: { x, y } });
       return { battle: result };
     }
-    ctx.notify('info', '🏚️ Ruines vides', 'Les pilleurs sont passés avant vous…');
-    return { message: 'Les ruines étaient vides.' };
-  }
 
-  throw new GameError('Action inconnue.');
+    /* ---------------- Mine gardée */
+    case 'mine:attack': {
+      assert(!ts.owned, 'Cette mine vous appartient déjà.');
+      const result = fight(state, payload, enemySide(ts.army || p.army), now);
+      const ctxInfo = { result, x, y, report: `${result.winner === 'attacker' ? 'Mine conquise' : 'Échec'} — mine niv. ${p.lvl}` };
+      if (result.winner === 'attacker') {
+        ts.owned = true; ts.done = true; delete ts.army;
+        state.income[p.res] = Math.round(((state.income[p.res] || 0) + p.rate) * 10) / 10;
+        bump(state, 'minesTaken');
+        victory(state, ctx, { ...ctxInfo, loot: lootFor(p.lvl, 0.5), xp: battleXp(p.lvl), title: 'Mine conquise !',
+          message: `Elle produira désormais +${p.rate} ${RESOURCE_INFO[p.res].name.toLowerCase()}/min.` });
+      } else {
+        ts.army = leftovers(result);
+        defeat(state, ctx, { ...ctxInfo, title: 'Échec', message: 'Les gardiens de la mine vous repoussent.' });
+      }
+      return { battle: result };
+    }
+
+    /* ---------------- Donjon : 3 salles d'affilée */
+    case 'dungeon:attack': {
+      assert(!ts.done, 'Ce donjon a déjà été nettoyé.');
+      const start = ts.floor || 0;
+      const { sent, hero } = takeArmy(state, payload, now);
+      const side = playerSide(sent, state, { hero, now });
+      const floors = p.floors.slice(start);
+      const results = simulateGauntlet(side, floors);
+      // Pertes totales = effectifs envoyés − survivants.
+      const losses = {};
+      for (const s of side) if (s.id !== 'hero') losses[s.id] = (sent[s.id] || 0) - s.count;
+      applyLosses(state.army, losses);
+      const heroFell = results.some((r) => r.heroFell);
+      if (heroFell) state.hero.woundedUntil = now + HERO.woundSeconds * 1000;
+      const cleared = results.filter((r) => r.winner === 'attacker').length;
+      ts.floor = start + cleared;
+      const summaryResult = { gauntlet: results, winner: ts.floor >= 3 ? 'attacker' : 'defender', heroFell, totalLosses: losses, floorsCleared: ts.floor };
+      bump(state, ts.floor >= 3 ? 'battlesWon' : 'battlesLost');
+      if (ts.floor >= 3) {
+        ts.done = true;
+        bump(state, 'dungeonsCleared');
+        const loot = lootFor(p.lvl, 3);
+        const candidates = Object.keys(RELICS).filter((r) => !state.relics.includes(r) && !['crown', 'compass', 'scales'].includes(r));
+        if (Math.random() < 0.25 && candidates.length) loot.relic = candidates[Math.floor(Math.random() * candidates.length)];
+        victory(state, ctx, { result: summaryResult, x, y, loot, xp: battleXp(p.lvl, 3), title: `${p.name} nettoyé !`, message: 'Les trois salles sont vaincues.',
+          report: `Donjon nettoyé — ${p.name} (niv. ${p.lvl})` });
+      } else {
+        addXp(state, battleXp(p.lvl, 0.6) * cleared, ctx);
+        defeat(state, ctx, { result: summaryResult, x, y, title: 'Retraite du donjon',
+          message: `Salles vaincues : ${ts.floor}/3. Vous pourrez reprendre à la salle ${ts.floor + 1}.`,
+          report: `Donjon — ${p.name} : salle ${ts.floor + 1} non franchie` });
+      }
+      return { battle: summaryResult };
+    }
+
+    /* ---------------- Château ennemi */
+    case 'enemy:attack': {
+      assert(!ts.done, 'Ce château est déjà votre vassal.');
+      const result = fight(state, payload, enemySide(ts.army || p.army), now);
+      const ctxInfo = { result, x, y, report: `${result.winner === 'attacker' ? 'Château soumis' : 'Assaut repoussé'} — ${p.name}` };
+      if (result.winner === 'attacker') {
+        ts.done = true; delete ts.army;
+        state.income.gold = Math.round(((state.income.gold || 0) + p.tribute) * 10) / 10;
+        bump(state, 'castlesConquered');
+        victory(state, ctx, { ...ctxInfo, loot: lootFor(p.lvl, 4), xp: battleXp(p.lvl, 3), title: `${p.name} soumis !`,
+          message: `Le seigneur vaincu devient votre vassal : +${p.tribute} or/min de tribut.` });
+      } else {
+        ts.army = leftovers(result);
+        defeat(state, ctx, { ...ctxInfo, title: 'Assaut repoussé', message: `La garnison de ${p.name} tient bon.` });
+      }
+      return { battle: result };
+    }
+
+    /* ---------------- Boss */
+    case 'boss:attack': {
+      assert(!ts.done, 'Ce boss a déjà été vaincu.');
+      const { sent, hero } = takeArmy(state, payload, now);
+      const result = simulateBattle(playerSide(sent, state, { hero, now }), bossSide(p.boss, ts.escort || p.army, ts.bossWounds || 0));
+      applyLosses(state.army, result.attacker.losses);
+      if (result.heroFell) state.hero.woundedUntil = now + HERO.woundSeconds * 1000;
+      const ctxInfo = { result, x, y, report: `${result.winner === 'attacker' ? 'Boss vaincu' : 'Défaite'} — ${p.boss.name} (niv. ${p.lvl})` };
+      if (result.winner === 'attacker') {
+        ts.done = true;
+        bump(state, 'battlesWon');
+        bump(state, 'bossesKilled');
+        bump(state, `boss_${p.boss.id}`);
+        const loot = { ...lootFor(p.lvl, 6), relic: BOSSES[p.boss.id].relic };
+        victory(state, ctx, { ...ctxInfo, loot, xp: battleXp(p.lvl, 6), title: `${p.boss.name} terrassé !`, message: 'Les bardes chanteront cet exploit.' });
+      } else {
+        bump(state, 'battlesLost');
+        ts.bossWounds = result.bossWounds;
+        ts.escort = leftovers(result);
+        defeat(state, ctx, { ...ctxInfo, title: `${p.boss.name} triomphe`, message: 'La créature reste blessée : ses blessures ne guériront pas de sitôt.' });
+      }
+      return { battle: result };
+    }
+
+    /* ---------------- Ruines */
+    case 'ruins:search': {
+      assert(!ts.done, 'Ces ruines ont déjà été fouillées.');
+      pay(state, { food: Math.round(25 * scale(p.lvl, 0.6)), gold: Math.round(8 * scale(p.lvl, 0.6)) });
+      ts.done = true;
+      bump(state, 'ruinsSearched');
+      const roll = Math.random();
+      if (roll < 0.55) {
+        const loot = lootFor(p.lvl, 1.2);
+        grant(state, loot, ctx);
+        addXp(state, battleXp(p.lvl, 0.4), ctx);
+        ctx.notify('event', '💰 Trésor !', `Vous trouvez un coffre oublié : ${rewardText(loot)}.`);
+        return { message: `Trésor découvert : ${rewardText(loot)}.`, loot };
+      }
+      if (roll < 0.85) {
+        const army = Object.fromEntries(UNIT_ORDER.filter((u) => state.army[u] > 0).map((u) => [u, state.army[u]]));
+        if (!Object.keys(army).length && state.hero.woundedUntil > now) {
+          ctx.notify('danger', '👻 Embuscade', 'Des créatures surgissent ! Sans escorte, vos fouilleurs s’enfuient les mains vides.');
+          return { message: 'Embuscade : fuite sans butin.' };
+        }
+        const result = fight(state, { army, hero: true }, enemySide(makeArmy(p.lvl, 'ruins', enemyTargetPower(p.lvl) * 0.7)), now);
+        const ctxInfo = { result, x, y, report: `Embuscade dans les ruines — ${result.winner === 'attacker' ? 'victoire' : 'défaite'}` };
+        if (result.winner === 'attacker') victory(state, ctx, { ...ctxInfo, loot: lootFor(p.lvl, 2), xp: battleXp(p.lvl), title: 'Embuscade déjouée', message: 'Votre escorte triomphe et rapporte le trésor.' });
+        else defeat(state, ctx, { ...ctxInfo, title: 'Embuscade', message: 'Les créatures ont mis votre escorte en déroute.' });
+        return { battle: result };
+      }
+      ctx.notify('info', '🏚️ Ruines vides', 'Les pilleurs sont passés avant vous…');
+      return { message: 'Les ruines étaient vides.' };
+    }
+
+    /* ---------------- Village neutre */
+    case 'village:ally': {
+      assert(!ts.done, 'Ce village vous a déjà rejoint.');
+      pay(state, { gold: Math.round(120 * scale(p.lvl, 0.7)), food: Math.round(80 * scale(p.lvl, 0.7)) });
+      ts.done = 'allied';
+      state.bonuses.gold = Math.round((state.bonuses.gold + 0.04) * 100) / 100;
+      state.bonuses.pop += 5 + Math.floor(p.lvl / 5);
+      bump(state, 'villages');
+      addXp(state, battleXp(p.lvl, 0.8), ctx);
+      ctx.notify('success', '🤝 Alliance scellée', `Le village vous rejoint : +4 % d’or et +${5 + Math.floor(p.lvl / 5)} population max.`);
+      return { message: 'Alliance conclue.' };
+    }
+    case 'village:annex': {
+      assert(!ts.done, 'Ce village vous a déjà rejoint.');
+      const result = fight(state, payload, enemySide(ts.army || p.army), now);
+      const ctxInfo = { result, x, y, report: `${result.winner === 'attacker' ? 'Annexion' : 'Échec'} — village niv. ${p.lvl}` };
+      if (result.winner === 'attacker') {
+        ts.done = 'annexed'; delete ts.army;
+        state.bonuses.prod = Math.round((state.bonuses.prod + 0.03) * 100) / 100;
+        bump(state, 'villages');
+        victory(state, ctx, { ...ctxInfo, loot: lootFor(p.lvl, 0.8), xp: battleXp(p.lvl), title: 'Village annexé', message: '+3 % de production de toutes les ressources.' });
+      } else {
+        ts.army = leftovers(result);
+        defeat(state, ctx, { ...ctxInfo, title: 'Annexion ratée', message: 'La milice villageoise a repoussé vos troupes.' });
+      }
+      return { battle: result };
+    }
+
+    /* ---------------- Royaume allié : diplomatie et commerce */
+    case 'ally:embassy': {
+      assert(!ts.relation, 'Une ambassade existe déjà.');
+      pay(state, { gold: Math.round(200 + 40 * p.lvl), food: 150 });
+      ts.relation = 1;
+      bump(state, 'alliesMade');
+      addXp(state, battleXp(p.lvl, 1), ctx);
+      ctx.notify('success', '🛡️ Alliance', `${p.name} accepte votre ambassade. Routes commerciales et caravanes sont désormais possibles.`);
+      return { message: 'Ambassade ouverte.' };
+    }
+    case 'ally:route': {
+      assert(ts.relation, 'Ouvrez d’abord une ambassade.');
+      assert(!ts.route, 'La route commerciale existe déjà.');
+      pay(state, { wood: 400 + 60 * p.lvl, stone: 400 + 60 * p.lvl });
+      ts.route = true;
+      const spec = Math.round((2 + p.lvl * 0.6) * 10) / 10, gold = Math.round((1 + p.lvl * 0.3) * 10) / 10;
+      state.income[p.spec] = Math.round(((state.income[p.spec] || 0) + spec) * 10) / 10;
+      state.income.gold = Math.round(((state.income.gold || 0) + gold) * 10) / 10;
+      bump(state, 'trades');
+      ctx.notify('success', '🛣️ Route commerciale', `${p.name} vous livrera +${spec} ${RESOURCE_INFO[p.spec].name.toLowerCase()}/min et +${gold} or/min.`);
+      return { message: 'Route ouverte.' };
+    }
+    case 'ally:caravan': {
+      assert(ts.relation, 'Ouvrez d’abord une ambassade.');
+      const give = String(payload?.give || '');
+      const qty = Number(payload?.qty);
+      assert(RESOURCES.includes(give) && give !== p.spec, 'Ressource invalide pour cette caravane.');
+      assert(intIn(qty, 50, 1e7), 'Quantité invalide (minimum 50).');
+      assert(state.caravans.length < 3, 'Trois caravanes sont déjà sur les routes.');
+      pay(state, { [give]: qty });
+      const getQty = Math.floor(qty * (RESOURCE_VALUE[give] / RESOURCE_VALUE[p.spec]) * 1.15);
+      const travel = 20 * distanceFromCastle(x, y);
+      state.caravans.push({ to: p.name, give, qty, get: p.spec, getQty, arrive: now + travel * 1000 });
+      bump(state, 'trades');
+      ctx.notify('info', '🐪 Caravane partie', `Retour dans ${formatDuration(travel)} avec ${getQty} ${RESOURCE_INFO[p.spec].name.toLowerCase()}.`);
+      return { message: 'Caravane en route.' };
+    }
+
+    /* ---------------- Énigmes */
+    case 'riddle:riddle-open': return { quiz: openRiddle(state, ts, p) };
+    case 'riddle:riddle-answer': return { answer: answerRiddle(state, ts, p, String(payload?.answer || ''), ctx, now) };
+
+    default: throw new GameError('Action impossible ici.');
+  }
 }
+
+export { xy, N };
