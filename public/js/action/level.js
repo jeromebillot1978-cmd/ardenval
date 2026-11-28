@@ -34,7 +34,7 @@ export const ARCHETYPE = {
   spider: 'spider', skeleton: 'skeleton', wraith: 'ghost', raider: 'knight', blackknight: 'knight',
 };
 
-const SCREENS = { ruins: 4, dungeon: 8, enemy: 7, boss: 2 };
+const SCREENS = { ruins: 4, dungeon: 8, enemy: 7, boss: 2, catacombs: 4 };
 
 export function generateLevel(run) {
   const r = rng(run.seed);
@@ -113,7 +113,7 @@ export function generateLevel(run) {
   }
 
   const level = {
-    kind, cols, rows: ROWS, grid, ground, spawns, candles, theme: kind === 'ruins' ? 'ruins' : kind === 'enemy' ? 'castle' : kind === 'boss' ? 'lair' : 'dungeon',
+    kind, cols, rows: ROWS, grid, ground, spawns, candles, theme: kind === 'ruins' ? 'ruins' : kind === 'catacombs' ? 'dungeon' : kind === 'enemy' ? 'castle' : kind === 'boss' ? 'lair' : 'dungeon',
     start: { x: 2 * T, y: (ground[2] - 2) * T },
     exit: { x: (cols - 4) * T, y: (ground[cols - 4] - 3) * T, locked: kind === 'enemy' },
     arena: kind === 'boss' ? { x0: arenaStart * T, x1: cols * T, closeCol: arenaStart, triggerX: (arenaStart + 4) * T } : null,

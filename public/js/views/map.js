@@ -311,7 +311,8 @@ function panelHTML(g, res) {
 
   switch (p.t) {
     case 'castle':
-      return `${head(esc(g.name))}<p class="muted">Le cœur de votre royaume. Vos éclaireurs partent d’ici.</p>`;
+      return `${head(esc(g.name))}<p class="muted">Le cœur de votre royaume. Vos éclaireurs partent d’ici. Sous ses fondations s’étendent des catacombes infestées de monstres.</p>
+        <div class="row">${actionBtn().replace('Jouer en mode action', 'Explorer les catacombes')}</div>${actionHint}`;
     case 'resource': {
       const r = RESOURCE_INFO[p.res];
       return `${head(`Gisement de ${r.name.toLowerCase()}`)}<p>${r.icon} <b>${fmt(p.amt)}</b> par collecte, se régénère en 10 min.</p>
@@ -595,8 +596,7 @@ export const actions = {
 };
 
 /** Lance un niveau d'action puis envoie le résultat au serveur. */
-async function playAction(ctx) {
-  const { x, y } = sel;
+export async function playAction(ctx, x = sel.x, y = sel.y) {
   const out = await ctx.act('/game/map-action', { x, y, action: 'action-start' });
   const run = out?.result?.run;
   if (!run) return;
@@ -612,7 +612,7 @@ async function playAction(ctx) {
         <div class="big-icon">${r.won ? '🏆' : res.retreat ? '🏳️' : '💀'}</div>
         <h2>${r.won ? 'Victoire !' : res.retreat ? 'Retraite' : 'Votre héros est tombé'}</h2>
         <p class="muted">${esc(run.name)} · ${res.kills} ennemis vaincus · ${res.time} s</p>
-        ${r.won ? `<p>Butin : ${rewardHTML(loot)} <span class="pill">✨ ${fmt(r.xp)} XP</span>${loot.relic ? ' <span class="pill gold">🏺 Relique !</span>' : ''}</p>` : `<p>${res.retreat ? 'Vous pourrez revenir quand vous voulez.' : 'Votre héros doit se reposer 3 minutes. Les ennemis vaincus reviendront, mais les blessures d’un boss restent.'}</p>`}
+        ${r.training ? `<p>Entraînement réussi ! Prochaine récompense des catacombes dans ${esc(r.wait)}.</p>` : r.won ? `<p>Butin : ${rewardHTML(loot)} <span class="pill">✨ ${fmt(r.xp)} XP</span>${loot.relic ? ' <span class="pill gold">🏺 Relique !</span>' : ''}</p>` : `<p>${res.retreat ? 'Vous pourrez revenir quand vous voulez.' : 'Votre héros doit se reposer 3 minutes. Les ennemis vaincus reviendront, mais les blessures d’un boss restent.'}</p>`}
         <div class="row" style="justify-content:center"><button class="btn btn-primary" data-close>Continuer</button></div>
       </div>`, (root) => root.querySelector('[data-close]').addEventListener('click', closeModal));
   });

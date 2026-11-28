@@ -27,6 +27,8 @@ const KEYS = {
 export function startActionRun(run, onFinish) {
   const root = document.createElement('div');
   root.className = 'action-overlay';
+  // Écran tactile : on affiche toujours les boutons (même si le navigateur se déclare « souris »).
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) root.classList.add('has-touch');
   root.innerHTML = `
     <div class="action-top">
       <b class="action-title">⚔️ ${escapeHtml(run.name)} <span>· niveau ${run.lvl}</span></b>
@@ -37,6 +39,7 @@ export function startActionRun(run, onFinish) {
       </div>
     </div>
     <div class="action-stage"><canvas width="480" height="272" class="action-canvas"></canvas></div>
+    <p class="rotate-hint">📱↻ Tournez votre téléphone à l’horizontale pour un écran plus grand</p>
     <p class="action-help">← → / Q D : bouger · Espace / Z / ↑ : sauter · J / X : frapper · K / C : hache (coûte 1 ♥) · Échap : pause</p>
     <div class="touch">
       <div class="pad"><button data-k="left" aria-label="Gauche">◀</button><button data-k="right" aria-label="Droite">▶</button></div>

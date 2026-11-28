@@ -632,11 +632,14 @@ export const ACTION_PLACES = {
   dungeon: { min: 25, name: 'Donjon' },
   enemy:   { min: 25, name: 'Château ennemi' },
   boss:    { min: 12, name: 'Repaire' },
+  castle:  { min: 10, name: 'Catacombes du château' },
 };
+/** Catacombes du château : rejouables, récompensées au plus toutes les 10 minutes. */
+const CATACOMB_COOLDOWN = 10 * 60 * 1000;
 
 /** Ennemis possibles d'un niveau d'action (selon le lieu et le niveau). */
 function actionRoster(p) {
-  const where = p.t === 'boss' ? 'dungeon' : p.t;
+  const where = p.t === 'boss' || p.t === 'castle' ? 'dungeon' : p.t;
   const ids = Object.entries(ENEMIES).filter(([, e]) => e.where.includes(where) && p.lvl >= e.lvl[0] - 4 && p.lvl <= e.lvl[1] + 4).map(([id]) => id);
   return ids.length ? ids : ['brigand', 'skeleton', 'wolf'];
 }
@@ -645,6 +648,8 @@ function actionMode(state, p, ts, i, action, payload, now, ctx, x, y) {
   const place = ACTION_PLACES[p.t];
   assert(place, 'Ce lieu ne se joue pas en mode action.');
   assert(!ts.done, 'Ce lieu est déjà conquis.');
+  // Les catacombes suivent le niveau du royaume.
+  if (p.t === 'castle') p = { ...p, lvl: Math.max(1, state.level), name: place.name };
 
   if (action === 'action-start') {
     assert(!(state.hero.woundedUntil > now), `Votre héros est blessé : encore ${formatDuration((state.hero.woundedUntil - now) / 1000)} de repos.`);
@@ -656,7 +661,7 @@ function actionMode(state, p, ts, i, action, payload, now, ctx, x, y) {
     ts.run = { id: Math.random().toString(36).slice(2, 12), at: now };
     return {
       run: {
-        id: ts.run.id, kind: p.t, lvl: p.lvl, seed: (state.map.seed ^ (i * 2654435761) ^ (state.stats.actionRuns || 0) * 97) >>> 0,
+        id: ts.run.id, kind: p.t === 'castle' ? 'catacombs' : p.t, lvl: p.lvl, seed: (state.map.seed ^ (i * 2654435761) ^ (state.stats.actionRuns || 0) * 97) >>> 0,
         name: p.name || p.boss?.name || place.name,
         hero: { name: state.hero.name, level: state.level, atk: bo.atk || 0, def: bo.def || 0, hp: bo.hp || 0 },
         roster: actionRoster(p),
@@ -689,6 +694,22 @@ function actionMode(state, p, ts, i, action, payload, now, ctx, x, y) {
   }
 
   const coins = Math.max(0, Math.min(Math.floor(Number(payload.gold) || 0), Math.round(60 * scale(p.lvl, 0.6))));
+  if (p.t === 'castle') {
+    bump(state, 'actionWins');
+    const ready = now - (ts.lastReward || 0) >= CATACOMB_COOLDOWN;
+    const result = { mode: 'action', winner: 'attacker', perspective: 'attacker', time, kills, coins, kind: 'catacombs', name: place.name };
+    if (!ready) {
+      const wait = formatDuration((CATACOMB_COOLDOWN - (now - ts.lastReward)) / 1000);
+      ctx.notify('info', '🕯️ Catacombes nettoyées', `Bel entraînement ! Prochaine récompense des catacombes dans ${wait}.`);
+      ctx.report('action', 'Mode action — Catacombes (entraînement)', result);
+      return { won: true, loot: { gold: 0 }, xp: 0, training: true, wait };
+    }
+    ts.lastReward = now;
+    const loot = lootFor(p.lvl, 0.5);
+    loot.gold += coins;
+    victory(state, ctx, { result, x, y, loot, xp: battleXp(p.lvl, 0.6), title: 'Catacombes nettoyées !', message: 'Les profondeurs du château sont sûres… pour un temps.', report: 'Mode action — Catacombes du château' });
+    return { won: true, loot, xp: battleXp(p.lvl, 0.6) };
+  }
   let loot, xp, title, message;
   ts.done = true;
   bump(state, 'battlesWon');

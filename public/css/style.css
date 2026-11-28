@@ -510,3 +510,22 @@ body.action-open { overflow: hidden; }
 @keyframes pulse-gold { 50% { box-shadow: 0 0 0 6px rgba(227,181,74,0); } }
 .action-result { text-align: center; }
 .action-result .big-icon { font-size: 3.2rem; animation: pop .4s ease both; }
+
+/* Onglet Aventure */
+.nav-adventure b, .nav-adventure span { color: var(--gold-2); }
+.adventure-hero { display: flex; gap: 1rem; align-items: center; background: linear-gradient(135deg, #2a1a3a, #1a1210); border-color: #5a3a7a; }
+.adv-art { font-size: 2.6rem; letter-spacing: -.3rem; animation: float 3s ease-in-out infinite; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .8rem; }
+.controls ul { margin: .3rem 0 0; padding-left: 1.1rem; line-height: 1.8; font-size: .92rem; }
+kbd { display: inline-block; padding: 0 .35rem; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); font-family: inherit; font-size: .82rem; }
+.adv-list { display: grid; gap: .45rem; }
+.adv-item { display: flex; gap: .7rem; align-items: center; padding: .5rem .6rem; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-soft); }
+.adv-icon { font-size: 1.6rem; }
+@media (max-width: 520px) { .adventure-hero { flex-direction: column; text-align: center; } }
+
+.rotate-hint { display: none; margin: 0; font-size: .9rem; color: var(--gold-2); text-align: center; }
+.action-overlay.has-touch .touch { display: flex; }
+.action-overlay.has-touch .action-help { display: none; }
+@media (orientation: portrait) { .action-overlay.has-touch .rotate-hint { display: block; } .action-overlay.has-touch .touch button { width: 70px; height: 70px; } }
+
+@media (max-width: 520px) { .quit-label { display: none; } .action-title { font-size: .9rem; } }

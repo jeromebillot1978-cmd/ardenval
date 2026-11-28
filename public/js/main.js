@@ -16,6 +16,7 @@ import { store } from './store.js';
 import { esc, fmt, short, rate, toast, openModal, closeModal, confirmBox } from './ui.js';
 import { startTutorial } from './tutorial.js';
 import * as kingdom from './views/kingdom.js';
+import * as adventure from './views/adventure.js';
 import * as army from './views/army.js';
 import * as map from './views/map.js';
 import * as quests from './views/quests.js';
@@ -24,7 +25,7 @@ import * as reports from './views/reports.js';
 import * as achievements from './views/achievements.js';
 import * as ranking from './views/ranking.js';
 
-const VIEWS = { kingdom, army, map, quests, market, reports, achievements, ranking };
+const VIEWS = { kingdom, adventure, army, map, quests, market, reports, achievements, ranking };
 /** Vues qui ne se redessinent pas à chaque synchronisation (données chargées à part). */
 const STATIC_VIEWS = new Set(['reports', 'ranking']);
 
