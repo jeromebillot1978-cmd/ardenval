@@ -83,6 +83,10 @@ async function makePostgres() {
     async init() {
       const client = await pool.connect();
       try {
+        // Tables déjà présentes : rien à faire (évite des créations concurrentes
+        // quand plusieurs instances serverless démarrent en même temps).
+        const { rows } = await client.query("SELECT to_regclass('ardenval.meta') AS t");
+        if (rows[0].t) return;
         await client.query('CREATE SCHEMA IF NOT EXISTS ardenval');
         await client.query('SET search_path TO ardenval, public');
         await client.query(TABLES('SERIAL PRIMARY KEY'));
