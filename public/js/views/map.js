@@ -153,6 +153,9 @@ function draw() {
       c.strokeStyle = '#e3b54a'; c.lineWidth = Math.max(1.5, s * 0.06); c.strokeRect(px + 2, py + 2, s - 4, s - 4);
     }
     c.font = `${Math.round(s * (p.t === 'castle' ? 0.78 : 0.6))}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    // Sur Android, les emoji en couleur prennent la transparence de la couleur
+    // de remplissage courante : on force une couleur opaque avant de les dessiner.
+    c.fillStyle = '#000';
     c.fillText(POI_ICON(p), px + s / 2, py + s / 2 + s * 0.04);
     c.globalAlpha = 1;
     if (s >= 26 && p.lvl && !['castle', 'resource', 'treasure'].includes(p.t) && !p.done) {
