@@ -2,7 +2,7 @@
  * Vue « Royaume » : bâtiments, chantiers et population.
  */
 import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/gameData.js';
-import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel } from '/shared/rules.js';
+import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel, buildingUnlocked } from '/shared/rules.js';
 import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
 import { cityHTML } from './city.js';
 
@@ -18,11 +18,19 @@ function effectText(id, lvl, g) {
     case 'townhall': {
       const capNext = Math.round(1200 * Math.pow(1.5, next - 1));
       if (next > g.maxTownhall) return `Niveau max. actuel : ${g.maxTownhall} (augmente avec le niveau du royaume)`;
-      return `Entrepôts ${fmt(g.storageCap)} → <b>${fmt(capNext)}</b> · Population +15 · Impôt +2 🪙/min${next === 5 ? ' · <b>2ᵉ chantier</b>' : ''}`;
+      const unlocks = Object.entries(BUILDINGS).filter(([, x]) => x.unlock?.townhall === next).map(([, x]) => `${x.icon} ${x.name}`);
+      return `Entrepôts ${fmt(g.storageCap)} → <b>${fmt(capNext)}</b> · Population +15 · Impôt +2 🪙/min${next === 5 ? ' · <b>2ᵉ chantier</b>' : ''}${next === 15 ? ' · <b>3ᵉ chantier</b>' : ''}${unlocks.length ? ` · Débloque : <b>${unlocks.join(', ')}</b>` : ''}`;
     }
-    case 'barracks': {
-      const unlock = Object.values(UNITS).find((u) => u.barracks === next);
-      return `Niveau max. de la forge : <b>${next}</b>${unlock ? ` · Débloque : <b>${unlock.icon} ${unlock.name}s</b>` : ''}`;
+    case 'barracks': case 'magetower': case 'workshop': {
+      const unlock = Object.values(UNITS).find((u) => u.req?.[id] === next);
+      return `Entraînement des unités jusqu’au niveau <b>${next}</b>${unlock ? ` · Débloque : <b>${unlock.icon} ${unlock.name}</b>` : ''}`;
+    }
+    case 'houses': return `Population +${lvl * 12} → <b>+${next * 12}</b> · impôt +${lvl * 3} % → <b>+${next * 3} %</b>`;
+    case 'academy': return `Recherches −${lvl * 3} % de durée → <b>−${next * 3} %</b> · technologies de niveau ${next}`;
+    case 'forge': return `Fabrication d’objets ; chance de rareté ${lvl ? 'accrue' : 'de base'} → <b>accrue (niv. ${next})</b>`;
+    case 'tavern': {
+      const slots = (l) => (l >= 15 ? 4 : l >= 10 ? 3 : l >= 5 ? 2 : l >= 1 ? 1 : 0);
+      return `Places de héros en réserve : ${slots(lvl)} → <b>${slots(next)}</b>`;
     }
     case 'market': {
       const fee = (l) => Math.round(Math.max(0.04, 0.2 - 0.008 * l) * 1000) / 10;
@@ -41,6 +49,7 @@ function buildingCard(id, g, res) {
   const maxed = lvl >= b.maxLevel;
   const next = lvl + 1;
   const thLock = next > maxAllowedLevel(g, id);
+  const unlocked = buildingUnlocked(g, id);
   const slotsFull = g.queue.length >= g.buildSlots;
   let foot;
 
@@ -53,12 +62,12 @@ function buildingCard(id, g, res) {
     foot = `<div class="effect ok">✔ Niveau maximum atteint</div>`;
   } else {
     const cost = buildingCost(id, next);
-    const reason = thLock ? (id === 'townhall' ? `Niveau de royaume ${Math.ceil((next - 2) / 0.4)} requis` : `Hôtel de ville niv. ${next - 1} requis`) : slotsFull ? 'Chantier(s) occupé(s)' : '';
+    const reason = !unlocked ? `Hôtel de ville niv. ${b.unlock.townhall} requis` : thLock ? (id === 'townhall' ? `Niveau de royaume ${Math.ceil((next - 2) / 0.4)} requis` : `Hôtel de ville niv. ${next - 1} requis`) : slotsFull ? 'Chantier(s) occupé(s)' : '';
     foot = `
       <div class="effect">${effectText(id, lvl, g)}</div>
       ${costHTML(cost, res)}
       <div class="row">
-        <span class="muted">⏱ ${formatDuration(buildingTime(id, next))}</span><span class="spacer"></span>
+        <span class="muted">⏱ ${formatDuration(buildingTime(id, next, g))}</span><span class="spacer"></span>
         ${reason
     ? `<button class="btn btn-sm" disabled>${reason}</button>`
     : `<button class="btn btn-primary btn-sm" data-action="build" data-id="${id}" ${need(cost)}>${lvl ? `Améliorer → ${next}` : 'Construire'}</button>`}

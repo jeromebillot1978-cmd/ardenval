@@ -26,13 +26,14 @@ export const store = {
   /** Ressources estimées à l'instant présent (même plafond que le serveur). */
   liveResources() {
     const g = this.game;
-    if (!g) return { wood: 0, stone: 0, food: 0, gold: 0 };
+    if (!g) return Object.fromEntries(RESOURCES.map((r) => [r, 0]));
     const el = (Date.now() - this.receivedAt) / 60000;
     const out = {};
     for (const r of RESOURCES) {
       const base = g.resources[r];
       const next = base + g.rates[r] * el;
-      out[r] = g.rates[r] >= 0 ? Math.max(base, Math.min(g.storageCap, next)) : Math.max(0, next);
+      const cap = r === 'crystal' ? (g.crystalCap || g.storageCap) : g.storageCap;
+      out[r] = g.rates[r] >= 0 ? Math.max(base, Math.min(cap, next)) : Math.max(0, next);
     }
     return out;
   },

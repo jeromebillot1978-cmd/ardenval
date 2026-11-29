@@ -8,7 +8,8 @@
  * ============================================================================
  */
 import {
-  RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, HERO, RELICS, GAME, TERRAINS, ENEMIES,
+  RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, HERO, RELICS, GAME, TERRAINS, ENEMIES, RESEARCH,
+  TALENTS, HERO_CLASSES, SKILLS, ARTEFACTS, SEASONS, WORLD_EVENTS,
 } from './gameData.js';
 
 /* -------------------------------------------------------------------------- */
@@ -43,6 +44,8 @@ export function xpForLevel(level) {
 }
 /** Niveau maximal de l'Hôtel de ville selon le niveau du royaume. */
 export const maxTownhall = (level) => Math.min(BUILDINGS.townhall.maxLevel, 2 + Math.floor(level * 0.4));
+/** XP nécessaire au héros pour passer du niveau L à L+1. */
+export const heroXpToNext = (level) => Math.round(80 * Math.pow(level, 1.35));
 
 /**
  * Puissance militaire « attendue » d'un joueur de niveau L qui progresse
@@ -61,17 +64,52 @@ export function progressionTable() {
 /* -------------------------------------------------------------------------- */
 /*  Bonus cumulés (reliques, festivals, villages, catastrophes)                */
 /* -------------------------------------------------------------------------- */
+/* ------------------------------ Saisons ----------------------------------- */
+/** Saison réelle (hémisphère nord) : printemps mars-mai, été juin-août… */
+export function seasonOf(now = Date.now()) {
+  const m = new Date(now).getUTCMonth();
+  return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 7 ? 'summer' : m >= 8 && m <= 10 ? 'autumn' : 'winter';
+}
+/** Événement mondial de la semaine (identique pour tous les joueurs). */
+export function worldEventOf(now = Date.now()) {
+  const week = Math.floor((now / 86400000 + 3) / 7); // semaines depuis le 1er janvier 1970 (lundi)
+  const ev = WORLD_EVENTS[week % WORLD_EVENTS.length];
+  const endsAt = ((week + 1) * 7 - 3) * 86400000;
+  return { ...ev, endsAt };
+}
+
+/** Rang d'un talent du héros actif. */
+const talentRank = (hero, id) => hero?.talents?.[id] || 0;
+
 /**
- * Additionne tous les modificateurs actifs.
- * Clés : prod, wood, stone, food, gold, atk, def, hp, pop, explore, market, riddle
+ * Additionne tous les modificateurs actifs : reliques, bonus temporaires,
+ * villages, recherche, talents et équipement du héros actif, artefacts,
+ * saison, événement mondial, alliance et territoires (state.allianceBonus).
  */
 export function bonuses(state, now = Date.now()) {
-  const b = { prod: 0, wood: 0, stone: 0, food: 0, gold: 0, atk: 0, def: 0, hp: 0, pop: 0, explore: 0, market: 0, riddle: 0 };
-  const add = (mods) => { for (const [k, v] of Object.entries(mods || {})) b[k] = (b[k] || 0) + v; };
+  const b = {
+    prod: 0, wood: 0, stone: 0, food: 0, iron: 0, gold: 0, crystal: 0, atk: 0, def: 0, hp: 0, pop: 0, explore: 0, market: 0, riddle: 0,
+    storage: 0, buildTime: 0, researchTime: 0, recruitCost: 0, upkeep: 0, heroXp: 0, loot: 0, siege: 0, wallDef: 0, marchSpeed: 0,
+    heroAtk: 0, heroDef: 0, heroHp: 0, secrets: 0,
+  };
+  const add = (mods, k = 1) => { for (const [key, v] of Object.entries(mods || {})) b[key] = (b[key] || 0) + v * k; };
   for (const id of state.relics || []) add(RELICS[id]?.bonus);
   for (const buff of state.buffs || []) if (buff.until > now) add(buff.mods);
   const v = state.bonuses || {};
   add({ prod: v.prod || 0, gold: v.gold || 0, pop: v.pop || 0 });
+  for (const [id, lvl] of Object.entries(state.research || {})) if (RESEARCH[id] && lvl > 0) add(RESEARCH[id].mods, lvl);
+  const hero = state.hero;
+  if (hero) {
+    for (const id of Object.keys(hero.talents || {})) if (TALENTS[id]) add(TALENTS[id].mods, talentRank(hero, id));
+    for (const item of Object.values(hero.equip || {})) {
+      if (!item) continue;
+      add(item.mods);
+      if (item.artefact && ARTEFACTS[item.artefact]) add(ARTEFACTS[item.artefact].mods);
+    }
+  }
+  add(SEASONS[seasonOf(now)].mods);
+  add(worldEventOf(now).mods);
+  add(state.allianceBonus);
   return b;
 }
 
@@ -82,9 +120,10 @@ export function buildingCost(id, level) {
   const b = BUILDINGS[id];
   return scaleCost(b.baseCost, Math.pow(b.costFactor, level - 1));
 }
-export function buildingTime(id, level) {
+export function buildingTime(id, level, state = null, now = Date.now()) {
   const b = BUILDINGS[id];
-  return Math.round(b.baseTime * Math.pow(b.timeFactor, level - 1));
+  const mult = state ? Math.max(0.3, 1 + bonuses(state, now).buildTime) : 1;
+  return Math.max(3, Math.round(b.baseTime * Math.pow(b.timeFactor, level - 1) * mult));
 }
 export function buildingRate(id, level) {
   const b = BUILDINGS[id];
@@ -96,17 +135,24 @@ export function maxAllowedLevel(state, id) {
   if (id === 'townhall') return maxTownhall(state.level || 1);
   return Math.min(BUILDINGS[id].maxLevel, (state.buildings.townhall || 1) + 1);
 }
-export function storageCap(state) {
-  return Math.round(1200 * Math.pow(1.5, (state.buildings.townhall || 1) - 1));
+/** Le bâtiment est-il débloqué (niveau d'Hôtel de ville requis) ? */
+export function buildingUnlocked(state, id) {
+  const u = BUILDINGS[id]?.unlock;
+  return !u || Object.entries(u).every(([k, l]) => (state.buildings[k] || 0) >= l);
 }
+export function storageCap(state, now = Date.now()) {
+  return Math.round(1200 * Math.pow(1.5, (state.buildings.townhall || 1) - 1) * (1 + bonuses(state, now).storage));
+}
+/** Le cristal, rare, a un entrepôt dix fois plus petit. */
+export const crystalCap = (state, now) => Math.round(storageCap(state, now) / 10);
 export function popCap(state, now) {
   const b = state.buildings;
-  return 20 + 15 * (b.townhall || 0) + 5 * (b.farm || 0) + Math.round(bonuses(state, now).pop);
+  return 20 + 15 * (b.townhall || 0) + 5 * (b.farm || 0) + 12 * (b.houses || 0) + Math.round(bonuses(state, now).pop);
 }
 export const armyCount = (army) => Object.values(army || {}).reduce((s, n) => s + n, 0);
 export const population = (state) => Math.floor(state.villagers) + armyCount(state.army);
-export const buildSlots = (state) => ((state.buildings.townhall || 1) >= 5 ? 2 : 1);
-export const wallBonus = (state) => 0.08 * (state.buildings.wall || 0);
+export const buildSlots = (state) => ((state.buildings.townhall || 1) >= 15 ? 3 : (state.buildings.townhall || 1) >= 5 ? 2 : 1);
+export const wallBonus = (state, now = Date.now()) => 0.08 * (state.buildings.wall || 0) * (1 + bonuses(state, now).wallDef);
 
 /** Commission du marché (part perdue à l'achat et à la vente). */
 export function marketFee(state, now) {
@@ -128,15 +174,18 @@ export function productionRates(state, now = Date.now()) {
 
   const wood = buildingRate('sawmill', b.sawmill) * mult('wood') + (inc.wood || 0);
   const stone = buildingRate('quarry', b.quarry) * mult('stone') + (inc.stone || 0);
+  const iron = buildingRate('ironmine', b.ironmine || 0) * mult('iron') + (inc.iron || 0);
+  const crystal = buildingRate('crystalmine', b.crystalmine || 0) * mult('crystal') + (inc.crystal || 0);
   const foodProd = buildingRate('farm', b.farm) * mult('food') + (inc.food || 0);
-  const tax = (2 * (b.townhall || 0) + villagers * 0.15) * mult('gold');
+  const tax = (2 * (b.townhall || 0) + villagers * 0.15) * (1 + 0.03 * (b.houses || 0)) * mult('gold');
   const trade = buildingRate('market', b.market) * mult('gold') + (inc.gold || 0);
   const villagerFood = villagers * 0.1;
   let upkeep = 0;
   for (const [u, n] of Object.entries(state.army || {})) upkeep += (UNITS[u]?.upkeep || 0) * n;
+  upkeep *= Math.max(0.3, 1 + bo.upkeep);
 
   return {
-    wood, stone, food: foodProd - villagerFood - upkeep, gold: tax + trade,
+    wood, stone, iron, crystal, food: foodProd - villagerFood - upkeep, gold: tax + trade,
     detail: { foodProd, villagerFood, upkeep, tax, trade, income: inc },
   };
 }
@@ -147,22 +196,48 @@ export function productionRates(state, now = Date.now()) {
 export function unitStats(unitId, upgradeLevel = 0, bo = null) {
   const u = UNITS[unitId];
   const m = 1 + UNIT_UPGRADE.bonusPerLevel * upgradeLevel;
-  return {
-    atk: u.atk * m * (1 + (bo?.atk || 0)), def: u.def * m * (1 + (bo?.def || 0)),
-    hp: u.hp * m * (1 + (bo?.hp || 0)), cls: u.cls,
-  };
+  const k = (stat) => 1 + (bo?.[stat] || 0) + (bo?.[`${stat}_${u.cls}`] || 0);
+  return { atk: u.atk * m * k('atk'), def: u.def * m * k('def'), hp: u.hp * m * k('hp'), cls: u.cls };
 }
 export function unitUpgradeCost(level) {
   return scaleCost(UNIT_UPGRADE.baseCost, Math.pow(UNIT_UPGRADE.costFactor, level - 1));
 }
-/** Statistiques du héros au niveau du royaume. */
-export function heroStats(level, bo = null) {
+/** Coût de recrutement d'une unité (réduit par la recherche). */
+export function unitCost(unitId, bo = null) {
+  const m = Math.max(0.5, 1 + (bo?.recruitCost || 0));
+  const out = {};
+  for (const r of RESOURCES) out[r] = Math.round((UNITS[unitId].cost[r] || 0) * m);
+  return out;
+}
+/** L'unité est-elle disponible (bâtiment et recherche) ? Retourne un message d'erreur ou null. */
+export function unitLock(state, unitId) {
+  const u = UNITS[unitId];
+  for (const [b, l] of Object.entries(u.req || {})) if ((state.buildings[b] || 0) < l) return `${BUILDINGS[b].name} niveau ${l} requis.`;
+  if (u.research && !(state.research?.[u.research] > 0)) return `Recherche « ${RESEARCH[u.research].name} » requise.`;
+  return null;
+}
+
+/** Niveau du héros (compatibilité : avant la v3, il suivait le niveau du royaume). */
+export const heroLevel = (state) => state.hero?.level || state.level || 1;
+
+/**
+ * Statistiques du héros. Accepte soit un niveau (ancien appel), soit l'objet
+ * héros complet (classe, talents et équipement via `bo`).
+ */
+export function heroStats(hero, bo = null) {
+  const level = typeof hero === 'number' ? hero : (hero?.level || 1);
+  const cls = typeof hero === 'object' ? HERO_CLASSES[hero.cls] : null;
+  const cm = cls?.mult || { atk: 1, def: 1, hp: 1 };
   return {
-    atk: (HERO.base.atk + HERO.perLevel.atk * (level - 1)) * (1 + (bo?.atk || 0)),
-    def: (HERO.base.def + HERO.perLevel.def * (level - 1)) * (1 + (bo?.def || 0)),
-    hp: (HERO.base.hp + HERO.perLevel.hp * (level - 1)) * (1 + (bo?.hp || 0)),
+    atk: (HERO.base.atk + HERO.perLevel.atk * (level - 1)) * cm.atk * (1 + (bo?.atk || 0) + (bo?.heroAtk || 0)),
+    def: (HERO.base.def + HERO.perLevel.def * (level - 1)) * cm.def * (1 + (bo?.def || 0) + (bo?.heroDef || 0)),
+    hp: (HERO.base.hp + HERO.perLevel.hp * (level - 1)) * cm.hp * (1 + (bo?.hp || 0) + (bo?.heroHp || 0)),
     cls: 'hero',
   };
+}
+/** Compétences actives du héros (capacités de combat débloquées par niveau). */
+export function heroSkills(hero) {
+  return (SKILLS[hero?.cls] || []).filter((s) => (hero.level || 1) >= s.level);
 }
 /** Aura du héros : bonus d'attaque de l'armée. */
 export function heroAura(level) {
@@ -186,8 +261,8 @@ export function armyPower(state, now) {
   for (const [u, n] of Object.entries(state.army || {})) {
     if (n) p += stackPower(unitStats(u, state.unitLevels?.[u] || 0, bo), n);
   }
-  p *= 1 + heroAura(state.level || 1);
-  p += stackPower(heroStats(state.level || 1, bo), 1);
+  p *= 1 + heroAura(heroLevel(state));
+  p += stackPower(heroStats(state.hero?.level ? state.hero : heroLevel(state), bo), 1);
   return Math.round(p);
 }
 /** Puissance d'une armée ennemie { brigand: 10, ... }. */
@@ -214,6 +289,28 @@ export function tileLevel(x, y) {
   return Math.max(1, Math.min(GAME.maxLevel, Math.round(1 + (d - 1) * 2.5)));
 }
 /** Coût d'exploration selon la distance et le terrain. */
+/* ------------------------------ Recherche --------------------------------- */
+export function researchCost(id, level) {
+  const t = RESEARCH[id];
+  return scaleCost(t.baseCost, Math.pow(t.costFactor, level - 1));
+}
+export function researchTime(id, level, state = null, now = Date.now()) {
+  const t = RESEARCH[id];
+  const acad = state?.buildings?.academy || 0;
+  const mult = Math.max(0.25, 1 - 0.03 * acad + (state ? bonuses(state, now).researchTime : 0));
+  return Math.max(10, Math.round(t.time * Math.pow(1.35, level - 1) * mult));
+}
+/** Raison pour laquelle une recherche est impossible (ou null). */
+export function researchLock(state, id) {
+  const t = RESEARCH[id];
+  if (!t) return 'Technologie inconnue.';
+  const lvl = state.research?.[id] || 0;
+  if (lvl >= t.maxLevel) return 'Niveau maximum atteint.';
+  if ((state.buildings.academy || 0) < t.academy) return `Académie niveau ${t.academy} requise.`;
+  for (const p of t.prereq) if (!(state.research?.[p] > 0)) return `Prérequis : ${RESEARCH[p].name}.`;
+  return null;
+}
+
 export function exploreCost(x, y, terrain, state, now) {
   const d = distanceFromCastle(x, y);
   const m = (TERRAINS[terrain]?.explore || 1) * Math.max(0.2, 1 + (state ? bonuses(state, now).explore : 0));
@@ -225,9 +322,10 @@ export function exploreCost(x, y, terrain, state, now) {
 /* -------------------------------------------------------------------------- */
 export function computeScore(state) {
   const levels = Object.values(state.buildings).reduce((s, l) => s + l, 0);
+  const research = Object.values(state.research || {}).reduce((s, l) => s + l, 0);
   const st = state.stats || {};
   return Math.round(
-    (state.level || 1) * 400 + levels * 100 + armyPower(state) * 0.3 +
+    (state.level || 1) * 400 + levels * 100 + research * 150 + (state.hero?.level || 0) * 120 + (st.pvpWins || 0) * 200 + armyPower(state) * 0.3 +
     (st.battlesWon || 0) * 60 + (st.tilesExplored || 0) * 10 + (st.bossesKilled || 0) * 1500 +
     (state.achievements?.length || 0) * 250 + (state.relics?.length || 0) * 800 + Math.floor(state.villagers) * 5,
   );

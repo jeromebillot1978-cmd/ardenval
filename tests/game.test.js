@@ -94,7 +94,7 @@ test('l’Hôtel de ville est limité par le niveau du royaume', async () => {
 });
 
 test('recrutement, forge, héros', async () => {
-  await boost((s) => { s.level = 15; Object.assign(s.buildings, { townhall: 6, barracks: 6, market: 3 }); s.villagers = 200; });
+  await boost((s) => { s.level = 15; Object.assign(s.buildings, { townhall: 6, barracks: 6, market: 3 }); s.villagers = 200; s.resources.iron = 5000; });
   let r = await call('POST', '/game/recruit', { unit: 'knight', count: 20 });
   assert.equal(r.status, 200);
   r = await call('POST', '/game/recruit', { unit: 'archer', count: 40 });

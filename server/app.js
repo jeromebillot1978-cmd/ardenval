@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/auth.js';
 import gameRoutes from './routes/game.js';
 import socialRoutes from './routes/social.js';
+import worldRoutes from './routes/world.js';
 import { ensureReady } from './seed.js';
 import { dialect } from './db.js';
 
@@ -40,6 +41,7 @@ app.use('/api', (req, res, next) => ensureReady().then(() => next(), next));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/game', gameRoutes);
+app.use('/api/world', worldRoutes);
 app.use('/api', socialRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route API inconnue.' }));
 

@@ -45,7 +45,39 @@ const TABLES = (serial) => `
     read INTEGER NOT NULL DEFAULT 0);
   CREATE INDEX IF NOT EXISTS idx_notif_player ON notifications (player_id, id DESC);
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS chat (
+    id ${serial}, channel TEXT NOT NULL, player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    author TEXT NOT NULL, text TEXT NOT NULL, created_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_chat_channel ON chat (channel, id DESC);
+  CREATE TABLE IF NOT EXISTS alliances (
+    id ${serial}, name TEXT NOT NULL, tag TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+    leader_id INTEGER NOT NULL, open INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_alliances_name ON alliances (lower(name));
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_alliances_tag ON alliances (lower(tag));
+  CREATE TABLE IF NOT EXISTS alliance_members (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,
+    rank TEXT NOT NULL DEFAULT 'member', joined_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_members_alliance ON alliance_members (alliance_id);
+  CREATE TABLE IF NOT EXISTS alliance_requests (
+    id ${serial}, alliance_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, created_at BIGINT NOT NULL);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_unique ON alliance_requests (alliance_id, player_id);
+  CREATE TABLE IF NOT EXISTS diplomacy (
+    a_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,
+    b_id INTEGER NOT NULL REFERENCES alliances(id) ON DELETE CASCADE,
+    status TEXT NOT NULL, since BIGINT NOT NULL, PRIMARY KEY (a_id, b_id));
+  CREATE TABLE IF NOT EXISTS auctions (
+    id ${serial}, seller_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, seller_name TEXT NOT NULL,
+    kind TEXT NOT NULL, payload TEXT NOT NULL, price INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+    buyer_id INTEGER, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_auctions_status ON auctions (status, id DESC);
+  CREATE TABLE IF NOT EXISTS deliveries (
+    id ${serial}, player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    payload TEXT NOT NULL, reason TEXT NOT NULL, created_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_deliveries_player ON deliveries (player_id);
 `;
+export const ALL_TABLES = ['players', 'kingdoms', 'reports', 'notifications', 'meta', 'chat', 'alliances', 'alliance_members', 'alliance_requests', 'diplomacy', 'auctions', 'deliveries'];
 
 /* -------------------------------------------------------------------------- */
 /*  Moteur PostgreSQL (Supabase)                                               */
@@ -85,15 +117,24 @@ async function makePostgres() {
       try {
         // Tables déjà présentes : rien à faire (évite des créations concurrentes
         // quand plusieurs instances serverless démarrent en même temps).
-        const { rows } = await client.query("SELECT to_regclass('ardenval.meta') AS t");
+        // La table la plus récente (v3) sert de témoin : si elle existe, le schéma est complet.
+        const { rows } = await client.query("SELECT to_regclass('ardenval.deliveries') AS t");
         if (rows[0].t) return;
-        await client.query('CREATE SCHEMA IF NOT EXISTS ardenval');
-        await client.query('SET search_path TO ardenval, public');
-        await client.query(TABLES('SERIAL PRIMARY KEY'));
-        for (const t of ['players', 'kingdoms', 'reports', 'notifications', 'meta']) {
-          await client.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            await client.query('CREATE SCHEMA IF NOT EXISTS ardenval');
+            await client.query('SET search_path TO ardenval, public');
+            await client.query(TABLES('SERIAL PRIMARY KEY'));
+            for (const t of ALL_TABLES) await client.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+            await client.query('RESET search_path');
+            break;
+          } catch (e) {
+            // Création concurrente par une autre instance : on réessaie.
+            await client.query('RESET search_path').catch(() => {});
+            if (attempt === 2) throw e;
+            await new Promise((r) => setTimeout(r, 300));
+          }
         }
-        await client.query('RESET search_path');
       } finally {
         client.release();
       }

@@ -4,7 +4,7 @@
  * ============================================================================
  */
 import {
-  MAIN_QUESTS, SIDE_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES, RELICS, GAME,
+  MAIN_QUESTS, SIDE_QUESTS, DAILY_QUEST_POOL, ACHIEVEMENTS, RESOURCES, RELICS, GAME, RESOURCE_INFO, FEATS,
 } from '../../public/shared/gameData.js';
 import { armyPower, xpToNext } from '../../public/shared/rules.js';
 import { mulberry32, hashString } from '../utils/rng.js';
@@ -24,12 +24,18 @@ export function bump(state, key, n = 1) {
 
 /** Texte lisible d'une récompense. */
 export function rewardText(reward) {
-  const names = { wood: 'Bois', stone: 'Pierre', food: 'Nourriture', gold: 'Or' };
-  const parts = RESOURCES.filter((r) => reward[r]).map((r) => `${Math.round(reward[r])} ${names[r]}`);
+  const parts = RESOURCES.filter((r) => reward[r]).map((r) => `${Math.round(reward[r])} ${RESOURCE_INFO[r].name}`);
   if (reward.xp) parts.push(`${reward.xp} XP`);
   if (reward.relic) parts.push(`relique « ${RELICS[reward.relic].name} »`);
   if (reward.title) parts.push(`titre « ${reward.title} »`);
   return parts.join(', ');
+}
+
+/** Ajoute une entrée à la chronique du royaume (200 entrées conservées). */
+export function chronicle(state, icon, text, at = Date.now()) {
+  state.chronicle = state.chronicle || [];
+  state.chronicle.push({ at, icon, text });
+  if (state.chronicle.length > 200) state.chronicle.splice(0, state.chronicle.length - 200);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -43,9 +49,11 @@ export function addXp(state, amount, ctx) {
     state.xp -= xpToNext(state.level);
     state.level += 1;
     state.stats.level = state.level;
-    const gift = { wood: 60 * state.level, stone: 60 * state.level, food: 60 * state.level, gold: 40 * state.level };
-    for (const r of RESOURCES) state.resources[r] += gift[r];
-    ctx.notify('success', `⭐ Niveau ${state.level} !`, `Votre renommée grandit. Cadeau des vassaux : ${rewardText(gift)}.`);
+    const L = state.level;
+    const gift = { wood: 60 * L, stone: 60 * L, food: 60 * L, iron: L >= 5 ? 20 * L : 0, gold: 40 * L, crystal: L >= 10 ? Math.round(L / 2) : 0 };
+    for (const r of RESOURCES) state.resources[r] += gift[r] || 0;
+    ctx.notify('success', `⭐ Niveau ${L} !`, `Votre renommée grandit. Cadeau des vassaux : ${rewardText(gift)}.`);
+    if (L % 5 === 0) chronicle(state, '⭐', `Le royaume atteint le niveau ${L} : sa renommée s’étend au-delà des brumes.`);
   }
   if (state.level >= GAME.maxLevel) state.xp = 0;
 }
@@ -171,6 +179,17 @@ export function checkAchievements(state, ctx) {
       state.achievements.push(a.id);
       ctx.notify('achievement', `🏅 Succès : ${a.icon} ${a.title}`, `${a.desc} Récompense : ${rewardText(a.reward)}.`);
       grant(state, a.reward, ctx);
+    }
+  }
+  // Hauts faits (succès secrets) : accordent aussi un titre honorifique.
+  state.feats = state.feats || [];
+  for (const f of FEATS) {
+    if (state.feats.includes(f.id)) continue;
+    if ((state.stats[f.stat] || 0) >= f.value) {
+      state.feats.push(f.id);
+      grant(state, { ...f.reward, title: f.title }, ctx);
+      ctx.notify('achievement', `🏆 Haut fait : ${f.icon} ${f.title}`, `${f.desc} Titre obtenu. Récompense : ${rewardText(f.reward)}.`);
+      chronicle(state, f.icon, `Haut fait accompli : « ${f.title} ».`);
     }
   }
 }

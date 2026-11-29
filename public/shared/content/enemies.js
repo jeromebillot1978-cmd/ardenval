@@ -31,6 +31,13 @@ export const ENEMIES = {
   elitearcher: { name: 'Archer d’élite',       icon: '🏹', cls: 'ranged',   atk: 22, def: 10, hp: 24, lvl: [20, 50], where: ['enemy', 'raid'] },
   royalguard:  { name: 'Garde royal',          icon: '💂', cls: 'infantry', atk: 24, def: 24, hp: 50, lvl: [18, 50], where: ['enemy'] },
   warlord:     { name: 'Seigneur de guerre',   icon: '⚔️', cls: 'infantry', atk: 34, def: 24, hp: 80, lvl: [18, 50], where: ['camp', 'enemy', 'raid'] },
+  mistknight:  { name: 'Chevalier des brumes', icon: '🌫️', cls: 'cavalry',  atk: 40, def: 30, hp: 90,  lvl: [45, 100], where: ['enemy', 'camp', 'raid'] },
+  wyvern:      { name: 'Wyverne',              icon: '🐲', cls: 'beast',    atk: 48, def: 22, hp: 110, lvl: [50, 100], where: ['dungeon', 'camp', 'mine', 'raid'] },
+  lich:        { name: 'Liche',                icon: '☠️', cls: 'undead',   atk: 55, def: 25, hp: 80,  lvl: [50, 100], where: ['dungeon', 'ruins'] },
+  frostgiant:  { name: 'Géant de givre',       icon: '🧊', cls: 'beast',    atk: 60, def: 40, hp: 180, lvl: [55, 100], where: ['dungeon', 'mine', 'camp'] },
+  mistdemon:   { name: 'Démon des brumes',     icon: '👿', cls: 'undead',   atk: 70, def: 35, hp: 140, lvl: [60, 100], where: ['dungeon', 'ruins', 'enemy', 'raid'] },
+  runeguard:   { name: 'Garde runique',        icon: '🗿', cls: 'infantry', atk: 45, def: 50, hp: 130, lvl: [45, 100], where: ['enemy', 'camp'] },
+  stormarcher: { name: 'Archer de la tempête', icon: '⚡', cls: 'ranged',   atk: 50, def: 20, hp: 60,  lvl: [45, 100], where: ['enemy', 'raid', 'camp'] },
   militia:     { name: 'Milice villageoise',   icon: '🛡️', cls: 'infantry', atk: 5,  def: 5,  hp: 12, lvl: [1, 50],  where: ['village'] },
 };
 

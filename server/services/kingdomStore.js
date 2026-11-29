@@ -19,6 +19,7 @@ import { update } from './engine.js';
 import { checkAchievements, checkMainQuestReady } from './quests.js';
 import { publicState } from './view.js';
 import { GameError } from '../utils/errors.js';
+import { applyDeliveries, refreshAlliance } from './multiplayer.js';
 
 /** Contexte d'exécution : collecte notifications et rapports. */
 function makeCtx() {
@@ -50,6 +51,8 @@ export async function withKingdom(playerId, action = null) {
   return tx(async (db) => {
     const state = await loadState(db, playerId);
     update(state, now, ctx, playerId);
+    await applyDeliveries(db, playerId, state, ctx);
+    await refreshAlliance(db, playerId, state, now);
     const result = action ? await action(state, ctx, now, db) : null;
     checkMainQuestReady(state, ctx, now);
     checkAchievements(state, ctx);

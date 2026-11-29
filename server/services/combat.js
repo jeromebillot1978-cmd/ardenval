@@ -18,7 +18,7 @@
  * ============================================================================
  */
 import { UNITS, ENEMIES, COUNTERS, HERO } from '../../public/shared/gameData.js';
-import { unitStats, heroStats, heroAura, stackPower, bonuses } from '../../public/shared/rules.js';
+import { unitStats, heroStats, heroAura, heroSkills, heroLevel, stackPower, bonuses } from '../../public/shared/rules.js';
 import { jitter } from '../utils/rng.js';
 
 const MAX_ROUNDS = 10;
@@ -36,19 +36,20 @@ const MAX_ROUNDS_BOSS = 16; // les boss encaissent : combats plus longs
  */
 export function playerSide(sent, state, { wall = 0, hero = false, now = Date.now() } = {}) {
   const bo = bonuses(state, now);
-  const aura = heroAura(state.level || 1);
-  const side = Object.entries(sent).filter(([, n]) => n > 0).map(([id, count]) => {
+  const aura = heroAura(heroLevel(state));
+  const side = Object.entries(sent).filter(([id, n]) => n > 0 && UNITS[id]).map(([id, count]) => {
     const s = unitStats(id, state.unitLevels?.[id] || 0, bo);
     return {
       id, name: UNITS[id].name, icon: UNITS[id].icon, cls: s.cls, count, initial: count, wounds: 0,
-      atk: s.atk * (1 + aura), def: s.def * (1 + wall), hp: s.hp * (1 + wall), abilities: [],
+      atk: s.atk * (1 + aura), def: s.def * (1 + wall), hp: s.hp * (1 + wall), abilities: [...(UNITS[id].abilities || [])],
     };
   });
   if (hero) {
-    const h = heroStats(state.level || 1, bo);
+    const h = heroStats(state.hero?.cls ? state.hero : heroLevel(state), bo);
     side.push({
       id: 'hero', name: state.hero?.name || HERO.defaultName, icon: HERO.icon, cls: 'hero', count: 1, initial: 1, wounds: 0,
-      atk: h.atk, def: h.def * (1 + wall), hp: h.hp * (1 + wall), abilities: [], isHero: true,
+      atk: h.atk, def: h.def * (1 + wall), hp: h.hp * (1 + wall), abilities: heroSkills(state.hero).map((k) => k.ability), isHero: true,
+      skills: heroSkills(state.hero).map((k) => k.name),
     });
   }
   return side;
@@ -78,6 +79,8 @@ const alive = (side) => side.some((s) => s.count > 0);
 const sidePower = (side) => side.reduce((p, s) => p + stackPower(s, Math.max(0, s.count - (s.isBoss ? s.wounds / s.hp : 0))), 0);
 const has = (s, ab) => s.abilities.includes(ab);
 const counterMult = (fromCls, toCls) => COUNTERS[fromCls]?.[toCls] || 1;
+/** Piles qui agissent pendant la Volée : tireurs, mages, engins de siège et tireurs d'élite. */
+const firesInVolley = (s) => s.cls === 'ranged' || s.cls === 'magic' || s.cls === 'siege' || has(s, 'sniper');
 
 /**
  * Dégâts qu'une armée inflige à l'autre pendant une manche.
@@ -95,9 +98,11 @@ function volley(attackers, defenders, round, status, rand) {
 
   for (const s of attackers) {
     if (s.count <= 0) continue;
-    if (round === 0 && s.cls !== 'ranged') continue;
+    if (round === 0 && !firesInVolley(s)) continue;
     let mult = 1;
+    if (round === 0 && has(s, 'sniper')) mult *= 1.5;
     if (round === 1 && s.cls === 'cavalry') mult *= 1.5;
+    if (round === 1 && status.rally) mult *= 1.15;
     if (status.fear > 0) mult *= 0.8;
     if (has(s, 'enrage') && s.wounds > s.hp * 0.5) {
       mult *= 1.6;
@@ -108,12 +113,13 @@ function volley(attackers, defenders, round, status, rand) {
 
     for (const t of targets) {
       let dmg = base * (t.count * t.hp) / W * counterMult(s.cls, t.cls);
+      if (has(s, 'lance') && t.cls === 'cavalry') dmg *= 1.6;
       if (has(t, 'armor') && s.cls === 'ranged') dmg *= 0.5;
       const def = has(s, 'pierce') ? t.def * 0.5 : t.def;
       const eff = dmg * (10 / (10 + def));
       incoming.set(t, (incoming.get(t) || 0) + eff);
       dealtBy.set(s, (dealtBy.get(s) || 0) + eff);
-      if (has(t, 'reflect') && s.cls !== 'ranged' && round > 0) reflectBack.set(s, (reflectBack.get(s) || 0) + eff * 0.15);
+      if (has(t, 'reflect') && s.cls !== 'ranged' && s.cls !== 'magic' && round > 0) reflectBack.set(s, (reflectBack.get(s) || 0) + eff * 0.15);
       total += eff;
     }
     // Souffle : dégâts de zone supplémentaires sur chaque pile.
@@ -152,6 +158,20 @@ function applyIncoming(incoming) {
 function upkeepAbilities(side, round, log) {
   for (const s of side) {
     if (s.count <= 0 || round <= 0) continue;
+    if (has(s, 'heal')) {
+      // Soin : referme les blessures et relève 3 % des tombés de chaque pile alliée.
+      let healed = 0;
+      for (const a of side) {
+        if (a.count <= 0 && a.initial === 0) continue;
+        if (a.wounds > 0) { a.wounds = Math.max(0, a.wounds - a.hp * 0.5); healed += 1; }
+        const fallen = a.initial - a.count;
+        if (!a.isBoss && !a.isHero && fallen > 0 && a.count > 0) {
+          const up = Math.min(fallen, Math.max(0, Math.floor(fallen * 0.03 * Math.min(4, s.count))));
+          if (up > 0) { a.count += up; healed += up; }
+        }
+      }
+      if (healed) log.push(`${s.icon} ${s.name} Soigne ses alliés.`);
+    }
     if (has(s, 'regen') && s.wounds > 0) {
       s.wounds = Math.max(0, s.wounds - s.hp * 0.08);
       log.push(`${s.icon} ${s.name} se Régénère.`);
@@ -194,14 +214,21 @@ function summary(side, initialPower) {
 export function simulateBattle(attacker, defender, rand = Math.random) {
   const aPow = sidePower(attacker), dPow = sidePower(defender);
   const rounds = [];
-  const hasRanged = [...attacker, ...defender].some((s) => s.cls === 'ranged' && s.count > 0);
-  const status = { attacker: { fear: 0 }, defender: { fear: 0 } };
+  const hasRanged = [...attacker, ...defender].some((s) => firesInVolley(s) && s.count > 0);
+  const status = {
+    attacker: { fear: 0, rally: attacker.some((s) => has(s, 'rally') && s.count > 0) },
+    defender: { fear: 0, rally: defender.some((s) => has(s, 'rally') && s.count > 0) },
+  };
 
   const maxRounds = [...attacker, ...defender].some((s) => s.isBoss) ? MAX_ROUNDS_BOSS : MAX_ROUNDS;
   for (let r = hasRanged ? 0 : 1; r <= maxRounds; r++) {
     if (!alive(attacker) || !alive(defender)) break;
     const log = [];
     if (r === 1) {
+      for (const [mine, k] of [[attacker, 'attacker'], [defender, 'defender']]) {
+        const rl = status[k].rally && mine.find((s) => s.count > 0 && has(s, 'rally'));
+        if (rl) log.push(`${rl.icon} ${rl.name} lance un Cri de ralliement : +15 % d’attaque pendant la Charge !`);
+      }
       for (const [mine, theirs] of [[attacker, 'defender'], [defender, 'attacker']]) {
         const scary = mine.find((s) => s.count > 0 && has(s, 'fear'));
         if (scary) { status[theirs].fear = 3; log.push(`${scary.icon} ${scary.name} sème la Terreur : −20 % d’attaque pendant 3 manches.`); }

@@ -243,10 +243,11 @@ function updateResbar() {
   for (const r of RESOURCES) {
     const v = $(`#rv-${r}`);
     v.textContent = short(res[r]);
-    v.classList.toggle('full', res[r] >= g.storageCap);
-    $(`#rs-${r}`).innerHTML = `${rate(g.rates[r])} · max ${short(g.storageCap)}`;
+    const cap = r === 'crystal' ? (g.crystalCap || g.storageCap) : g.storageCap;
+    v.classList.toggle('full', res[r] >= cap);
+    $(`#rs-${r}`).innerHTML = `${rate(g.rates[r])} · max ${short(cap)}`;
     $(`#rs-${r}`).classList.toggle('bad', g.rates[r] < 0);
-    $(`#rb-${r}`).style.width = `${Math.min(100, (res[r] / g.storageCap) * 100)}%`;
+    $(`#rb-${r}`).style.width = `${Math.min(100, (res[r] / cap) * 100)}%`;
   }
   $('#rv-pop').textContent = `${fmt(g.population)} / ${fmt(g.popCap)}`;
   $('#rv-power').textContent = short(g.armyPower);

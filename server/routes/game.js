@@ -7,6 +7,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { withKingdom } from '../services/kingdomStore.js';
 import * as engine from '../services/engine.js';
 import { claimQuest } from '../services/quests.js';
+import * as heroes from '../services/heroes.js';
+import { startResearch, cancelResearch } from '../services/research.js';
 import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
@@ -31,11 +33,31 @@ router.post('/build/cancel', act((s, b, ctx) => engine.cancelBuild(s, String(b.b
 
 // Population & armée
 router.post('/villagers', act((s, b, ctx, now) => engine.recruitVillagers(s, Number(b.count), now)));
-router.post('/recruit', act((s, b, ctx) => engine.recruitUnits(s, String(b.unit), Number(b.count), ctx)));
+router.post('/recruit', act((s, b, ctx, now) => engine.recruitUnits(s, String(b.unit), Number(b.count), ctx, now)));
 router.post('/dismiss', act((s, b) => engine.dismissUnits(s, String(b.unit), Number(b.count))));
 router.post('/upgrade-unit', act((s, b, ctx) => engine.upgradeUnit(s, String(b.unit), ctx)));
 
 router.post('/hero/rename', act((s, b) => engine.renameHero(s, b.name)));
+router.post('/hero/talent', act((s, b) => heroes.learnTalent(s, String(b.id))));
+router.post('/hero/reset-talents', act((s) => heroes.resetTalents(s)));
+router.post('/hero/equip', act((s, b) => heroes.equipItem(s, String(b.item))));
+router.post('/hero/unequip', act((s, b) => heroes.unequipItem(s, String(b.slot))));
+router.post('/hero/salvage', act((s, b, ctx) => heroes.salvageItem(s, String(b.item), ctx)));
+router.post('/hero/craft', act((s, b, ctx) => heroes.craftItem(s, String(b.slot), ctx)));
+router.post('/hero/appearance', act((s, b) => heroes.setAppearance(s, b.look || {})));
+router.post('/hero/class', act((s, b) => heroes.setHeroClass(s, String(b.cls))));
+router.post('/hero/switch', act((s, b, ctx, now) => heroes.switchHero(s, String(b.id), now)));
+router.post('/hero/dismiss', act((s, b) => heroes.dismissHero(s, String(b.id))));
+router.post('/tavern/recruit', act((s, b, ctx, now) => heroes.recruitHero(s, String(b.key), ctx, now)));
+
+// Recherche (Académie)
+router.post('/research', act((s, b, ctx, now) => startResearch(s, String(b.id), now, ctx)));
+router.post('/research/cancel', act((s, b, ctx) => cancelResearch(s, ctx)));
+
+// Bandes errantes, secrets, fin de jeu
+router.post('/warband', act((s, b, ctx, now) => engine.attackWarband(s, String(b.id), b.payload || {}, now, ctx)));
+router.post('/secret', act((s, b, ctx, now) => engine.discoverSecret(s, Number(b.x), Number(b.y), now, ctx)));
+router.post('/citadel', act((s, b, ctx, now) => engine.attackCitadel(s, b.payload || {}, now, ctx)));
 
 // Marché à prix dynamiques (cours partagés entre tous les joueurs)
 router.get('/market', act((s, b, ctx, now, req, db) => marketView(db, s, now)));
