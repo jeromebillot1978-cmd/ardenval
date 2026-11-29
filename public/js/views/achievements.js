@@ -1,6 +1,6 @@
 /**
  * Vue « Succès » : succès, reliques, titres, statistiques et table de
- * progression du niveau 1 au niveau 50.
+ * progression du niveau 1 au niveau 100.
  */
 import { ACHIEVEMENTS, RELICS } from '/shared/gameData.js';
 import { progressionTable } from '/shared/rules.js';
@@ -53,7 +53,7 @@ export function render(g) {
     </section>
 
     <section class="panel" style="margin-top:1.2rem">
-      <div class="row"><h3 style="margin:0">⭐ Progression du niveau 1 au niveau 50</h3><span class="spacer"></span>
+      <div class="row"><h3 style="margin:0">⭐ Progression du niveau 1 au niveau 100</h3><span class="spacer"></span>
       <button class="btn btn-sm" data-action="toggle-table">${showTable ? 'Masquer' : 'Afficher'} la table</button></div>
       <p class="muted" style="font-size:.9rem">L’XP s’obtient en construisant, explorant, combattant, résolvant des énigmes et en accomplissant des quêtes. Chaque niveau rapporte un cadeau, renforce le héros et débloque des niveaux d’Hôtel de ville. Les lieux de la carte ont un niveau : visez ceux proches du vôtre.</p>
       ${showTable ? `<div class="table-wrap"><table class="table"><thead><tr><th>Niveau</th><th class="num">XP pour le suivant</th><th class="num">XP cumulée</th><th class="num">Hôtel de ville max.</th><th class="num">Puissance conseillée</th></tr></thead>

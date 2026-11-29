@@ -12,7 +12,8 @@
  * ============================================================================
  */
 import { QUESTIONS, CATEGORIES } from '../data/questions.js';
-import { RESOURCES } from '../../public/shared/gameData.js';
+import { RESOURCES, RESOURCE_INFO } from '../../public/shared/gameData.js';
+import { generateQuestion } from './questgen.js';
 import { bonuses } from '../../public/shared/rules.js';
 import { GameError } from '../utils/errors.js';
 import { bump, addXp, rewardText } from './quests.js';
@@ -27,8 +28,9 @@ function shuffle(arr) {
 }
 
 /** Version publique (sans la réponse) d'une question tirée. */
+const questionOf = (quiz) => quiz.gen || QUESTIONS.find((x) => x.id === quiz.qid);
 function publicQuiz(quiz, tile) {
-  const q = QUESTIONS.find((x) => x.id === quiz.qid);
+  const q = questionOf(quiz);
   return { id: q.id, category: CATEGORIES[q.cat], difficulty: q.diff, difficultyName: DIFF_NAME[q.diff], question: q.q, choices: quiz.order, level: tile.lvl };
 }
 
@@ -43,12 +45,16 @@ export function openRiddle(state, tileState, tile) {
   if (tileState.done) throw new GameError('Cette pierre est restée muette : vous y avez déjà répondu.');
   if (!tileState.quiz) {
     const seen = new Set(state.riddlesSeen);
-    let pool = QUESTIONS.filter((q) => q.diff === tile.diff && !seen.has(q.id));
-    if (!pool.length) pool = QUESTIONS.filter((q) => !seen.has(q.id));
-    if (!pool.length) pool = QUESTIONS.filter((q) => q.diff === tile.diff);
-    const q = pool[Math.floor(Math.random() * pool.length)];
-    tileState.quiz = { qid: q.id, order: shuffle(q.c) };
-    state.riddlesSeen.push(q.id);
+    const pool = QUESTIONS.filter((q) => q.diff === tile.diff && !seen.has(q.id));
+    // 40 % de questions générées à la volée (100 % quand la banque est épuisée).
+    if (!pool.length || Math.random() < 0.4) {
+      const g = generateQuestion(tile.diff);
+      tileState.quiz = { qid: g.id, gen: g, order: g.c };
+    } else {
+      const q = pool[Math.floor(Math.random() * pool.length)];
+      tileState.quiz = { qid: q.id, order: shuffle(q.c) };
+      state.riddlesSeen.push(q.id);
+    }
   }
   return publicQuiz(tileState.quiz, tile);
 }
@@ -57,7 +63,7 @@ export function openRiddle(state, tileState, tile) {
 export function answerRiddle(state, tileState, tile, answer, ctx, now) {
   if (tileState.done) throw new GameError('Vous avez déjà répondu à cette énigme.');
   if (!tileState.quiz) throw new GameError('Ouvrez d’abord l’énigme.');
-  const q = QUESTIONS.find((x) => x.id === tileState.quiz.qid);
+  const q = questionOf(tileState.quiz);
   if (!q.c.includes(answer)) throw new GameError('Réponse invalide.');
   tileState.done = true;
   const correct = answer === q.a;
@@ -66,13 +72,15 @@ export function answerRiddle(state, tileState, tile, answer, ctx, now) {
     for (const r of RESOURCES) state.resources[r] += reward[r];
     addXp(state, reward.xp, ctx);
     bump(state, 'riddlesSolved');
+    if (q.diff === 3) bump(state, 'hardRiddles');
     ctx.notify('success', '❓ Bonne réponse !', `Le gardien s’incline. Récompense : ${rewardText(reward)}.`);
     return { correct, answer: q.a, why: q.why, reward };
   }
-  const res = RESOURCES[Math.floor(Math.random() * RESOURCES.length)];
+  const lossable = ['wood', 'stone', 'food', 'gold'];
+  const res = lossable[Math.floor(Math.random() * lossable.length)];
   const loss = Math.min(Math.round(state.resources[res] * 0.05), 40 * tile.lvl);
   state.resources[res] -= loss;
   bump(state, 'riddlesFailed');
-  ctx.notify('warning', '❓ Mauvaise réponse', `Le gardien réclame un tribut : −${loss} ${res === 'gold' ? 'or' : { wood: 'bois', stone: 'pierre', food: 'nourriture' }[res]}.`);
+  ctx.notify('warning', '❓ Mauvaise réponse', `Le gardien réclame un tribut : −${loss} ${RESOURCE_INFO[res].name.toLowerCase()}.`);
   return { correct, answer: q.a, why: q.why, penalty: { [res]: loss } };
 }

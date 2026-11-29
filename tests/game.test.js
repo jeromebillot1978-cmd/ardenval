@@ -142,7 +142,9 @@ test('énigme : bonne réponse récompensée, une seule tentative', async () => 
   const quiz = r.data.result.quiz;
   assert.equal(quiz.choices.length, 4);
   assert.equal(quiz.answer, undefined, 'la réponse ne doit pas être envoyée');
-  const good = QUESTIONS.find((q) => q.id === quiz.id).a;
+  // Question fixe ou générée à la volée : la bonne réponse est lue côté serveur.
+  const ts = (await loadState(playerId)).map.tiles[rid.i];
+  const good = ts.quiz.gen ? ts.quiz.gen.a : QUESTIONS.find((q) => q.id === quiz.id).a;
   r = await call('POST', '/game/map-action', { x: rid.x, y: rid.y, action: 'riddle-answer', payload: { answer: good } });
   assert.equal(r.data.result.answer.correct, true);
   r = await call('POST', '/game/map-action', { x: rid.x, y: rid.y, action: 'riddle-answer', payload: { answer: good } });

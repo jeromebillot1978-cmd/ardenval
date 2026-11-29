@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  Quêtes : 15 principales (scénario), 10 secondaires, 8 quotidiennes (33)
+ *  Quêtes : 30 principales (2 livres), 10 secondaires, 8 quotidiennes (48)
  * ============================================================================
  *  Objectifs (goals) — tous doivent être remplis :
  *   { type: 'building', target: 'sawmill', value: 2 }   niveau d'un bâtiment
@@ -59,6 +59,52 @@ export const MAIN_QUESTS = [
   { id: 'm15', chapter: 'XV', title: 'La Sorcière des brumes',
     story: 'Tout désigne Ysmeria. Abattez-la et la Brume se lèvera enfin sur Ardenval.',
     goals: [{ type: 'stat', target: 'boss_witch', value: 1 }], reward: { gold: 30000, wood: 20000, stone: 20000, food: 20000, xp: 20000, relic: 'crown' } },
+  // ------------------------- Livre II : l’Âge du cristal (v3, niveaux 25 → 100)
+  { id: 'm16', chapter: 'XVI', title: 'Le fer des montagnes',
+    story: 'La paix revenue, les forgerons réclament du métal. Ouvrez une mine de fer et bâtissez une forge.',
+    goals: [{ type: 'building', target: 'ironmine', value: 3 }, { type: 'building', target: 'forge', value: 1 }], reward: { gold: 6000, iron: 1500, xp: 6000 } },
+  { id: 'm17', chapter: 'XVII', title: 'L’école des savants',
+    story: 'Un vieil érudit propose de fonder une Académie. Lancez vos premières recherches.',
+    goals: [{ type: 'building', target: 'academy', value: 3 }, { type: 'stat', target: 'researchDone', value: 3 }], reward: { gold: 8000, crystal: 60, xp: 8000 } },
+  { id: 'm18', chapter: 'XVIII', title: 'Les veines de cristal',
+    story: 'Les géologues ont trouvé un filon de cristal des brumes sous la colline.',
+    goals: [{ type: 'building', target: 'crystalmine', value: 3 }], reward: { gold: 10000, crystal: 120, xp: 10000 } },
+  { id: 'm19', chapter: 'XIX', title: 'La compagnie de la taverne',
+    story: 'Des aventuriers boivent à votre santé. Engagez un second héros et équipez votre champion.',
+    goals: [{ type: 'stat', target: 'heroesRecruited', value: 1 }, { type: 'stat', target: 'itemsFound', value: 5 }], reward: { gold: 12000, food: 8000, xp: 12000 } },
+  { id: 'm20', chapter: 'XX', title: 'Le cercle des mages',
+    story: 'Des bandes errantes menacent les marches. Formez des mages et interceptez-les.',
+    goals: [{ type: 'units', target: 'mage', value: 40 }, { type: 'stat', target: 'warbandsDefeated', value: 3 }], reward: { gold: 15000, crystal: 150, xp: 15000 } },
+  { id: 'm21', chapter: 'XXI', title: 'Frères d’armes',
+    story: 'Seul, nul royaume ne résiste aux titans. Rejoignez ou fondez une alliance.',
+    goals: [{ type: 'stat', target: 'allianceJoined', value: 1 }], reward: { gold: 18000, iron: 5000, xp: 16000 } },
+  { id: 'm22', chapter: 'XXII', title: 'Le premier titan',
+    story: 'Un colosse ravage les Terres disputées. Frappez-le avec toute l’alliance.',
+    goals: [{ type: 'stat', target: 'worldBossHits', value: 3 }, { type: 'level', value: 35 }], reward: { gold: 25000, crystal: 250, xp: 22000 } },
+  { id: 'm23', chapter: 'XXIII', title: 'Briseurs de remparts',
+    story: 'Les châteaux des seigneurs de la Brume sont des forteresses. Construisez des catapultes et menez un siège.',
+    goals: [{ type: 'units', target: 'catapult', value: 20 }, { type: 'stat', target: 'castlesConquered', value: 3 }], reward: { gold: 30000, iron: 10000, xp: 28000 } },
+  { id: 'm24', chapter: 'XXIV', title: 'L’Ordre des Paladins',
+    story: 'Les chroniques parlent de chevaliers sacrés. Retrouvez leur savoir et ressuscitez l’Ordre.',
+    goals: [{ type: 'stat', target: 'legendaryRecruited', value: 10 }], reward: { gold: 40000, crystal: 400, xp: 35000 } },
+  { id: 'm25', chapter: 'XXV', title: 'Les Terres disputées',
+    story: 'Les provinces du centre attendent un maître. Conquérez-en une pour votre alliance.',
+    goals: [{ type: 'stat', target: 'provincesTaken', value: 1 }, { type: 'level', value: 50 }], reward: { gold: 60000, crystal: 500, xp: 50000 } },
+  { id: 'm26', chapter: 'XXVI', title: 'Les secrets des brumes',
+    story: 'L’Œil des brumes révèle des lieux oubliés : sanctuaires, bosquets, bibliothèques…',
+    goals: [{ type: 'stat', target: 'secretsFound', value: 3 }], reward: { gold: 80000, crystal: 600, xp: 70000 } },
+  { id: 'm27', chapter: 'XXVII', title: 'Le seigneur de guerre',
+    story: 'Votre nom fait trembler les royaumes voisins. Prouvez votre valeur contre d’autres seigneurs.',
+    goals: [{ type: 'stat', target: 'pvpWins', value: 5 }, { type: 'level', value: 60 }], reward: { gold: 120000, iron: 30000, xp: 100000 } },
+  { id: 'm28', chapter: 'XXVIII', title: 'L’Âge d’or',
+    story: 'Le peuple prospère. Achevez les grandes recherches de l’Académie.',
+    goals: [{ type: 'stat', target: 'researchDone', value: 60 }, { type: 'level', value: 70 }], reward: { gold: 200000, crystal: 1200, xp: 160000 } },
+  { id: 'm29', chapter: 'XXIX', title: 'Aux portes de la Citadelle',
+    story: 'La Brume se concentre au cœur du monde. Atteignez le niveau 80 et forgez une armée invincible.',
+    goals: [{ type: 'level', value: 80 }, { type: 'power', value: 1500000 }], reward: { gold: 400000, crystal: 2000, xp: 250000 } },
+  { id: 'm30', chapter: 'XXX', title: 'Le Souverain des Brumes',
+    story: 'Ultime chapitre : renversez le Souverain des Brumes et rendez la lumière à Ardenval.',
+    goals: [{ type: 'stat', target: 'citadelWins', value: 1 }], reward: { gold: 1000000, crystal: 5000, xp: 500000, title: 'Libérateur d’Ardenval' } },
 ];
 
 export const SIDE_QUESTS = [

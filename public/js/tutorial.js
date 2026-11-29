@@ -4,14 +4,17 @@
  */
 const STEPS = [
   { title: 'Bienvenue, Seigneur !', text: 'La Brume ronge les terres d’Ardenval. Ce guide vous présente l’essentiel en une minute ; relancez-le à tout moment avec ❔.' },
-  { target: '.xp', title: 'Niveau du royaume (1 → 50)', text: 'Construire, explorer, combattre, résoudre des énigmes et accomplir des quêtes rapporte de l’XP. Chaque niveau renforce votre héros et débloque des niveaux d’Hôtel de ville.' },
-  { target: '#resbar', title: 'Vos ressources', text: 'Bois, pierre, nourriture et or sont produits en continu, même hors-ligne (jusqu’à 8 h). La barre montre le remplissage des entrepôts.' },
-  { target: '.city', view: 'kingdom', title: 'Votre cité', text: 'Voici votre ville, vivante de jour comme de nuit. Les bâtiments changent d’apparence en montant de niveau. Touchez-en un pour l’améliorer.' },
+  { target: '.xp', title: 'Niveau du royaume (1 → 100)', text: 'Construire, explorer, combattre, résoudre des énigmes et accomplir des quêtes rapporte de l’XP. Chaque niveau renforce votre héros et débloque des niveaux d’Hôtel de ville.' },
+  { target: '#resbar', title: 'Vos ressources', text: 'Bois, pierre, nourriture, fer, or et cristal sont produits en continu, même hors-ligne (jusqu’à 8 h). La barre montre le remplissage des entrepôts.' },
+  { target: '#iso', view: 'kingdom', title: 'Votre royaume', text: 'Voici votre royaume en vue isométrique : habitants, saisons, météo et cycle jour/nuit réels. Les bâtiments grandissent aux niveaux 10 et 20. Touchez-en un pour l’améliorer.' },
   { target: '[data-building="sawmill"]', view: 'kingdom', title: 'Construire', text: 'Commencez par la Scierie, puis la Carrière. Les bâtiments ne peuvent dépasser l’Hôtel de ville que d’un niveau.' },
-  { target: '[data-view="quests"]', title: 'Quêtes', text: '15 chapitres d’histoire, 10 quêtes secondaires aux récompenses uniques et 3 défis par jour. Une pastille dorée signale une récompense à réclamer.' },
-  { target: '[data-view="army"]', title: 'Armée et héros', text: 'Recrutez paysans, archers, guerriers et cavaliers. Respectez le triangle tactique, et emmenez votre héros : son aura renforce toute l’armée.' },
+  { target: '[data-view="quests"]', title: 'Quêtes', text: '30 chapitres d’histoire en deux livres, 10 quêtes secondaires aux récompenses uniques et 3 défis par jour. Une pastille dorée signale une récompense à réclamer.' },
+  { target: '[data-view="hero"]', title: 'Votre héros', text: 'Il gagne des niveaux (jusqu’à 100), apprend des compétences, porte un équipement trouvé ou forgé et se personnalise. La Taverne permet d’en recruter d’autres.' },
+  { target: '[data-view="research"]', title: 'Recherche', text: '32 technologies en 4 branches : économie, militaire, exploration et arcanes. Construisez l’Académie (Hôtel de ville niv. 3).' },
+  { target: '[data-view="army"]', title: 'Armée et héros', text: 'Neuf unités : paysans, archers, guerriers, lanciers, cavaliers, mages, catapultes et deux unités légendaires. Respectez le triangle tactique et emmenez votre héros : son aura renforce toute l’armée.' },
   { target: '[data-view="map"]', title: 'La grande carte', text: '41 × 41 cases dans la brume : mines, donjons, châteaux ennemis, royaumes alliés, boss légendaires et Pierres des énigmes. Le chiffre sur un lieu indique son niveau. Ruines, donjons, châteaux et boss se jouent aussi en mode action : votre héros court, saute et frappe !' },
   { target: '[data-view="adventure"]', title: 'Aventure (mode action)', text: 'Ici, vous incarnez votre héros en vue de côté : courez, sautez, frappez ! Les Catacombes du château sont jouables dès maintenant.' },
+  { target: '[data-view="world"]', title: 'Le monde partagé', text: 'Titans communs à tous les joueurs, provinces disputées entre alliances et guerres entre royaumes. Rejoignez une alliance et discutez dans le Chat !' },
   { target: '#btn-bell', title: 'Restez vigilant', text: 'Festivals, catastrophes, marchands, raids : tout arrive ici. Quand un raid est annoncé, vous avez 2 minutes pour vous préparer.' },
   { title: 'À vous de régner !', text: 'Votre partie est sauvegardée automatiquement. Première mission : améliorez la Scierie au niveau 2. Bonne conquête !' },
 ];

@@ -1,10 +1,11 @@
 /**
  * ============================================================================
- *  Énigmes des Pierres de savoir — 64 questions (SERVEUR UNIQUEMENT)
+ *  Énigmes des Pierres de savoir — 109 questions fixes (SERVEUR UNIQUEMENT)
+ *  + questions générées à la volée : server/services/questgen.js
  * ============================================================================
  *  Ce fichier n'est jamais envoyé au navigateur : les bonnes réponses
  *  restent secrètes. Les choix sont mélangés à chaque tirage.
- *   cat  : culture | histoire | strategie | logique
+ *   cat  : culture | histoire | strategie | logique | geographie | informatique | sciences
  *   diff : 1 facile · 2 moyen · 3 difficile
  *   a    : bonne réponse (doit figurer dans `c`)
  *   why  : explication affichée après la réponse
@@ -82,8 +83,57 @@ export const QUESTIONS = [
   { id: 'l12', cat: 'logique', diff: 3, q: 'Un nénuphar double de surface chaque jour et couvre le lac au 48e jour. Quel jour couvrait-il la moitié du lac ?', c: ['Le 24e', 'Le 36e', 'Le 46e', 'Le 47e'], a: 'Le 47e', why: 'Il double chaque jour : la veille du 48e, il couvrait la moitié.' },
   { id: 'l13', cat: 'logique', diff: 3, q: 'Dans une course, vous doublez le coureur classé 2e. Quelle est votre place ?', c: ['1re', '2e', '3e', 'On ne peut pas savoir'], a: '2e', why: 'Vous prenez la place de celui que vous doublez.' },
   { id: 'l14', cat: 'logique', diff: 3, q: 'Combien de fois peut-on soustraire 5 de 25 ?', c: ['Une seule fois', '4 fois', '5 fois', 'Une infinité'], a: 'Une seule fois', why: 'Après la première soustraction, on soustrait 5 de 20, plus de 25.' },
+  // ------------------------------ Géographie (15)
+  { id: 'g1',  cat: 'geographie', diff: 1, q: 'Quel est le plus long fleuve de France ?', c: ['La Seine', 'La Loire', 'Le Rhône', 'La Garonne'], a: 'La Loire', why: 'La Loire mesure environ 1 000 km.' },
+  { id: 'g2',  cat: 'geographie', diff: 1, q: 'Sur quel continent se trouve l’Égypte ?', c: ['Asie', 'Afrique', 'Europe', 'Océanie'], a: 'Afrique', why: 'L’Égypte occupe le nord-est de l’Afrique (avec le Sinaï en Asie).' },
+  { id: 'g3',  cat: 'geographie', diff: 1, q: 'Quel est le plus haut sommet des Alpes ?', c: ['Le Cervin', 'Le Mont Blanc', 'Le Mont Rose', 'La Barre des Écrins'], a: 'Le Mont Blanc', why: 'Il culmine à environ 4 806 m.' },
+  { id: 'g4',  cat: 'geographie', diff: 1, q: 'Quelle mer borde Marseille ?', c: ['La Manche', 'La mer du Nord', 'La Méditerranée', 'La mer Baltique'], a: 'La Méditerranée', why: 'Marseille est le grand port français de la Méditerranée.' },
+  { id: 'g5',  cat: 'geographie', diff: 1, q: 'Combien y a-t-il de continents dans le modèle enseigné en France ?', c: ['4', '5', '6', '7'], a: '6', why: 'Europe, Asie, Afrique, Amérique, Océanie et Antarctique.' },
+  { id: 'g6',  cat: 'geographie', diff: 2, q: 'Quel est le plus grand désert chaud du monde ?', c: ['Le Gobi', 'Le Sahara', 'Le Kalahari', 'L’Atacama'], a: 'Le Sahara', why: 'Il couvre environ 9 millions de km².' },
+  { id: 'g7',  cat: 'geographie', diff: 2, q: 'Quel pays possède le plus grand territoire du monde ?', c: ['Le Canada', 'La Chine', 'La Russie', 'Les États-Unis'], a: 'La Russie', why: 'Plus de 17 millions de km².' },
+  { id: 'g8',  cat: 'geographie', diff: 2, q: 'Quel fleuve traverse Le Caire ?', c: ['Le Niger', 'Le Nil', 'Le Congo', 'Le Zambèze'], a: 'Le Nil', why: 'Le Nil traverse l’Égypte du sud au nord.' },
+  { id: 'g9',  cat: 'geographie', diff: 2, q: 'Quelle chaîne de montagnes sépare la France de l’Espagne ?', c: ['Les Alpes', 'Le Jura', 'Les Pyrénées', 'Les Vosges'], a: 'Les Pyrénées', why: 'Elles s’étendent de l’Atlantique à la Méditerranée.' },
+  { id: 'g10', cat: 'geographie', diff: 2, q: 'Dans quel pays se trouve la ville de Tombouctou ?', c: ['Le Niger', 'Le Mali', 'Le Tchad', 'La Mauritanie'], a: 'Le Mali', why: 'Tombouctou est une ancienne cité caravanière du Mali.' },
+  { id: 'g11', cat: 'geographie', diff: 3, q: 'Quel est le lac le plus profond du monde ?', c: ['Le lac Tanganyika', 'Le lac Baïkal', 'Le lac Supérieur', 'La mer Caspienne'], a: 'Le lac Baïkal', why: 'En Sibérie, il dépasse 1 600 m de profondeur.' },
+  { id: 'g12', cat: 'geographie', diff: 3, q: 'Quel détroit sépare l’Europe de l’Afrique ?', c: ['Le Bosphore', 'Le détroit de Gibraltar', 'Le Pas de Calais', 'Le détroit de Messine'], a: 'Le détroit de Gibraltar', why: 'Il ne mesure qu’environ 14 km de large.' },
+  { id: 'g13', cat: 'geographie', diff: 3, q: 'Quel pays compte le plus de fuseaux horaires (territoires d’outre-mer compris) ?', c: ['La Russie', 'Les États-Unis', 'La France', 'Le Royaume-Uni'], a: 'La France', why: 'Grâce à ses territoires d’outre-mer, la France en compte 12.' },
+  { id: 'g14', cat: 'geographie', diff: 3, q: 'Quelle est la capitale de l’Australie ?', c: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], a: 'Canberra', why: 'Canberra a été construite pour départager Sydney et Melbourne.' },
+  { id: 'g15', cat: 'geographie', diff: 3, q: 'Quel est le point culminant de l’Afrique ?', c: ['Le mont Kenya', 'Le Kilimandjaro', 'Le Ras Dashen', 'Le mont Stanley'], a: 'Le Kilimandjaro', why: 'Il atteint environ 5 895 m, en Tanzanie.' },
+  // ------------------------------ Informatique (15)
+  { id: 'i1',  cat: 'informatique', diff: 1, q: 'Que signifie « www » dans une adresse web ?', c: ['World Wide Web', 'Web World Wire', 'Wide Web World', 'World Web Wave'], a: 'World Wide Web', why: 'La « toile d’araignée mondiale ».' },
+  { id: 'i2',  cat: 'informatique', diff: 1, q: 'Combien de bits contient un octet ?', c: ['4', '8', '16', '32'], a: '8', why: 'Un octet = 8 bits.' },
+  { id: 'i3',  cat: 'informatique', diff: 1, q: 'Quel composant est souvent appelé « le cerveau » de l’ordinateur ?', c: ['La mémoire vive', 'Le processeur', 'Le disque dur', 'L’alimentation'], a: 'Le processeur', why: 'Le processeur (CPU) exécute les instructions.' },
+  { id: 'i4',  cat: 'informatique', diff: 1, q: 'Quel langage décrit la structure d’une page web ?', c: ['HTML', 'Python', 'SQL', 'C'], a: 'HTML', why: 'HyperText Markup Language.' },
+  { id: 'i5',  cat: 'informatique', diff: 1, q: 'Que perd-on quand on éteint l’ordinateur : la mémoire vive ou le disque ?', c: ['La mémoire vive', 'Le disque dur', 'Les deux', 'Aucun des deux'], a: 'La mémoire vive', why: 'La RAM est volatile ; le disque conserve les données.' },
+  { id: 'i6',  cat: 'informatique', diff: 2, q: 'À quoi sert principalement le langage SQL ?', c: ['Mettre en forme une page', 'Interroger une base de données', 'Dessiner en 3D', 'Compresser des images'], a: 'Interroger une base de données', why: 'Structured Query Language.' },
+  { id: 'i7',  cat: 'informatique', diff: 2, q: 'Que signifie le « s » de « https » ?', c: ['Simple', 'Sécurisé (secure)', 'Serveur', 'Statique'], a: 'Sécurisé (secure)', why: 'La connexion est chiffrée (TLS).' },
+  { id: 'i8',  cat: 'informatique', diff: 2, q: 'Combien de valeurs différentes peut coder un octet ?', c: ['128', '255', '256', '512'], a: '256', why: '2 puissance 8 = 256 (de 0 à 255).' },
+  { id: 'i9',  cat: 'informatique', diff: 2, q: 'Quel est le rôle d’un pare-feu ?', c: ['Refroidir le processeur', 'Filtrer le trafic réseau', 'Accélérer Internet', 'Sauvegarder les fichiers'], a: 'Filtrer le trafic réseau', why: 'Il autorise ou bloque les connexions selon des règles.' },
+  { id: 'i10', cat: 'informatique', diff: 2, q: 'Qu’est-ce qu’un « bug » ?', c: ['Un virus', 'Une erreur dans un programme', 'Un câble défectueux', 'Un format de fichier'], a: 'Une erreur dans un programme', why: 'Le mot vient de l’anglais « insecte ».' },
+  { id: 'i11', cat: 'informatique', diff: 3, q: 'Qui est considérée comme la première programmeuse de l’histoire ?', c: ['Grace Hopper', 'Ada Lovelace', 'Marie Curie', 'Hedy Lamarr'], a: 'Ada Lovelace', why: 'Elle écrivit au XIXᵉ siècle un algorithme pour la machine analytique de Babbage.' },
+  { id: 'i12', cat: 'informatique', diff: 3, q: 'Quelle est la complexité d’une recherche dichotomique dans un tableau trié de n éléments ?', c: ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'], a: 'O(log n)', why: 'On divise l’intervalle par deux à chaque étape.' },
+  { id: 'i13', cat: 'informatique', diff: 3, q: 'Quelle structure suit le principe « dernier entré, premier sorti » ?', c: ['Une file', 'Une pile', 'Un arbre', 'Un graphe'], a: 'Une pile', why: 'LIFO : comme une pile d’assiettes.' },
+  { id: 'i14', cat: 'informatique', diff: 3, q: 'Que vaut 0xFF en décimal ?', c: ['155', '255', '256', '511'], a: '255', why: 'F = 15 : 15 × 16 + 15 = 255.' },
+  { id: 'i15', cat: 'informatique', diff: 3, q: 'Quel protocole traduit un nom de domaine en adresse IP ?', c: ['HTTP', 'DNS', 'FTP', 'SMTP'], a: 'DNS', why: 'Domain Name System : l’annuaire d’Internet.' },
+  // ------------------------------ Sciences (15)
+  { id: 'sc1',  cat: 'sciences', diff: 1, q: 'À quelle température l’eau pure bout-elle au niveau de la mer ?', c: ['90 °C', '100 °C', '110 °C', '120 °C'], a: '100 °C', why: 'Sous une pression d’une atmosphère.' },
+  { id: 'sc2',  cat: 'sciences', diff: 1, q: 'Quel gaz les plantes absorbent-elles pour la photosynthèse ?', c: ['L’oxygène', 'L’azote', 'Le dioxyde de carbone', 'L’hélium'], a: 'Le dioxyde de carbone', why: 'Elles rejettent ensuite de l’oxygène.' },
+  { id: 'sc3',  cat: 'sciences', diff: 1, q: 'Combien d’os compte le corps humain adulte ?', c: ['106', '206', '306', '406'], a: '206', why: 'Le bébé en a davantage : certains fusionnent en grandissant.' },
+  { id: 'sc4',  cat: 'sciences', diff: 1, q: 'Quelle est l’étoile la plus proche de la Terre ?', c: ['Sirius', 'Le Soleil', 'Proxima du Centaure', 'L’étoile Polaire'], a: 'Le Soleil', why: 'Le Soleil est une étoile, à environ 150 millions de km.' },
+  { id: 'sc5',  cat: 'sciences', diff: 1, q: 'Quel organe pompe le sang dans le corps ?', c: ['Les poumons', 'Le cœur', 'Le foie', 'L’estomac'], a: 'Le cœur', why: 'Il bat environ 100 000 fois par jour.' },
+  { id: 'sc6',  cat: 'sciences', diff: 2, q: 'Quelle est la vitesse approximative de la lumière dans le vide ?', c: ['300 km/s', '3 000 km/s', '300 000 km/s', '3 000 000 km/s'], a: '300 000 km/s', why: 'Exactement 299 792,458 km/s.' },
+  { id: 'sc7',  cat: 'sciences', diff: 2, q: 'Quelle particule porte une charge négative ?', c: ['Le proton', 'Le neutron', 'L’électron', 'Le photon'], a: 'L’électron', why: 'Le proton est positif, le neutron neutre.' },
+  { id: 'sc8',  cat: 'sciences', diff: 2, q: 'Quel scientifique a formulé la théorie de la relativité ?', c: ['Isaac Newton', 'Albert Einstein', 'Niels Bohr', 'Galilée'], a: 'Albert Einstein', why: 'Relativité restreinte en 1905, générale en 1915.' },
+  { id: 'sc9',  cat: 'sciences', diff: 2, q: 'Quel est le métal liquide à température ambiante ?', c: ['Le plomb', 'Le mercure', 'L’étain', 'Le zinc'], a: 'Le mercure', why: 'Il fond à environ −39 °C.' },
+  { id: 'sc10', cat: 'sciences', diff: 2, q: 'Combien de chromosomes possède une cellule humaine ordinaire ?', c: ['23', '46', '48', '64'], a: '46', why: '23 paires de chromosomes.' },
+  { id: 'sc11', cat: 'sciences', diff: 3, q: 'Quelle est l’unité de la force dans le Système international ?', c: ['Le joule', 'Le watt', 'Le newton', 'Le pascal'], a: 'Le newton', why: '1 N accélère 1 kg de 1 m/s².' },
+  { id: 'sc12', cat: 'sciences', diff: 3, q: 'Quel élément est le plus abondant dans l’Univers ?', c: ['L’oxygène', 'Le carbone', 'L’hydrogène', 'L’hélium'], a: 'L’hydrogène', why: 'Il représente environ trois quarts de la matière ordinaire.' },
+  { id: 'sc13', cat: 'sciences', diff: 3, q: 'Qui a découvert la pénicilline ?', c: ['Louis Pasteur', 'Alexander Fleming', 'Robert Koch', 'Marie Curie'], a: 'Alexander Fleming', why: 'En 1928, par une contamination accidentelle de ses cultures.' },
+  { id: 'sc14', cat: 'sciences', diff: 3, q: 'Quelle planète possède la plus longue journée (rotation sur elle-même) ?', c: ['Mercure', 'Vénus', 'Mars', 'Neptune'], a: 'Vénus', why: 'Sa rotation dure environ 243 jours terrestres.' },
+  { id: 'sc15', cat: 'sciences', diff: 3, q: 'Quel est le pH d’une solution neutre à 25 °C ?', c: ['0', '5', '7', '14'], a: '7', why: 'En dessous : acide ; au-dessus : basique.' },
 ];
 
 export const CATEGORIES = {
   culture: 'Culture générale', histoire: 'Histoire', strategie: 'Stratégie', logique: 'Logique',
+  geographie: 'Géographie', informatique: 'Informatique', sciences: 'Sciences',
 };

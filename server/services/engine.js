@@ -948,9 +948,9 @@ export const CITADEL_COOLDOWN = 7 * 24 * 3600 * 1000;
 export function citadelInfo(state, now) {
   const L = Math.min(100, Math.max(GAME.citadelLevel, state.level || 1) + 10);
   const target = enemyTargetPower(L);
-  const sovereign = { id: 'sovereign', name: 'Le Souverain des Brumes', icon: '🌫️', atk: Math.round(18 * Math.pow(L, 1.15)), def: Math.round(6 * Math.pow(L, 0.9)), hp: Math.round(260 * Math.pow(L, 1.25)), abilities: ['breath', 'fear', 'regen', 'summon', 'lifedrain'] };
+  const sovereign = { id: 'sovereign', name: 'Le Souverain des Brumes', icon: '🌫️', atk: Math.round(10 * Math.pow(L, 1.1)), def: Math.round(1.2 * Math.pow(L, 0.75)), hp: Math.round(95 * Math.pow(L, 1.2)), abilities: ['breath', 'fear', 'regen', 'summon', 'lifedrain'] };
   return {
-    unlocked: (state.level || 1) >= GAME.citadelLevel, level: L, power: Math.round(target * 4.2),
+    unlocked: (state.level || 1) >= GAME.citadelLevel, level: L, power: Math.round(target * 2.6),
     readyIn: Math.max(0, Math.ceil(((state.citadelAt || 0) + CITADEL_COOLDOWN - now) / 1000)),
     phases: ['Remparts de brume', 'Garde spectrale', 'Trône du Souverain'], sovereign, target,
   };
@@ -962,11 +962,11 @@ export function attackCitadel(state, payload, now, ctx) {
   const { sent, hero } = takeArmy(state, payload, now);
   state.citadelAt = now;
   const side = playerSide(sent, state, { hero, now });
-  const floors = [makeArmy(info.level, 'enemy', info.target * 1.1), makeArmy(info.level, 'dungeon', info.target * 1.2)];
+  const floors = [makeArmy(info.level, 'enemy', info.target * 0.8), makeArmy(info.level, 'dungeon', info.target * 0.9)];
   const results = simulateGauntlet(side, floors);
   let final = null;
   if (results.every((r) => r.winner === 'attacker')) {
-    final = simulateBattle(side, bossSide(info.sovereign, makeArmy(info.level, 'dungeon', info.target * 0.6)));
+    final = simulateBattle(side, bossSide(info.sovereign, makeArmy(info.level, 'dungeon', info.target * 0.3)));
     final.floor = 3;
     results.push(final);
   }

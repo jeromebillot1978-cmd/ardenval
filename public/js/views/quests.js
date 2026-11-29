@@ -1,5 +1,5 @@
 /**
- * Vue « Quêtes » : scénario principal (15 chapitres), 10 quêtes secondaires
+ * Vue « Quêtes » : scénario principal (30 chapitres), 10 quêtes secondaires
  * à récompenses uniques, 3 quêtes du jour.
  */
 import { BUILDINGS, UNITS, RELICS, BOSSES } from '/shared/gameData.js';
@@ -44,7 +44,7 @@ export function render(g) {
       <div class="row"><span class="muted">Récompense :</span>${rewardHTML(q.reward)}${xpPill(q.reward)}${uniqueReward(q.reward)}</div>
       <button class="btn ${q.done ? 'btn-gold' : ''}" data-action="claim" data-kind="main" data-id="${q.id}" ${q.done ? '' : 'disabled'}>${q.done ? '🎁 Réclamer la récompense' : 'Objectifs en cours'}</button>
     </section>` : `
-    <section class="panel"><h3>👑 La Brume est levée</h3><p class="muted">Vous avez achevé l’histoire d’Ardenval. Les quêtes secondaires et quotidiennes, les boss restants et le niveau 50 vous attendent encore.</p></section>`;
+    <section class="panel"><h3>👑 La Brume est levée</h3><p class="muted">Vous avez achevé l’histoire d’Ardenval. Les quêtes secondaires et quotidiennes, les boss restants et le niveau 100 vous attendent encore.</p></section>`;
 
   const side = g.quests.side.map((s) => `
     <article class="card quest ${s.claimed ? 'claimed' : ''}">

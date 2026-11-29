@@ -12,6 +12,18 @@ La Brume ronge les terres d'Ardenval : bâtissez votre cité, levez une armée m
 
 ---
 
+## Nouveautés v3 (novembre 2026)
+- **Économie** : 6 ressources (fer et cristal en plus), 15 bâtiments sur 30 niveaux, niveau maximum 100.
+- **Recherche** : 32 technologies en 4 branches (Académie).
+- **Héros** : 4 classes, compétences, talents, équipement, inventaire, objets rares et artefacts, apparence personnalisable, taverne.
+- **Armée** : lanciers, mages, catapultes, Paladin et Griffon légendaires ; sièges avec brèche dans les remparts.
+- **Multijoueur** : chat mondial et d'alliance, alliances, diplomatie, hôtel des ventes, attaques entre joueurs, territoires et titans.
+- **Royaume vivant** : vue isométrique avec habitants, saisons, météo et cycle jour/nuit réels.
+- **Immersion** : musique dynamique, ambiances sonores et voix des unités.
+- **Contenu** : questions générées à la volée, campagne de 30 chapitres, hauts faits secrets, chronique du royaume, bandes errantes, lieux secrets, Citadelle des Brumes.
+
+Documentation détaillée : [docs/ARCHITECTURE-V3.md](docs/ARCHITECTURE-V3.md) · [docs/PLAN-DEVELOPPEMENT.md](docs/PLAN-DEVELOPPEMENT.md)
+
 ## 1. Contenu du jeu
 
 | Système | Contenu |

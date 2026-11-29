@@ -23,6 +23,7 @@ let sel = null;                              // case sélectionnée { x, y }
 const cam = { x: null, y: null, zoom: 1 };   // centre de la caméra (en cases)
 let canvas, mini, ctx2d, mctx, game, actx;
 let drag = null;
+let march = null; // armée en marche (animation)
 const pointers = new Map();
 
 const POI_ICON = (p) => {
@@ -184,6 +185,16 @@ function draw() {
     c.fillText('🏴', px + s / 2, py + s / 2 + s * 0.04);
     c.globalAlpha = 1;
     if (s >= 26) { c.fillStyle = '#d0563f'; c.font = `800 ${Math.round(s * 0.2)}px system-ui,sans-serif`; c.fillText(wb.lvl, px + s * 0.8, py + s * 0.2); }
+  }
+  // Votre armée en marche vers sa cible
+  if (march) {
+    const k = Math.min(1, (Date.now() - march.start) / march.dur);
+    const c0m = mapCenter() + 0.5;
+    const fx = c0m + (march.x + 0.5 - c0m) * k, fy = c0m + (march.y + 0.5 - c0m) * k;
+    c.strokeStyle = 'rgba(246,210,122,.6)'; c.setLineDash([6, 6]); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(ox + c0m * s, oy + c0m * s); c.lineTo(ox + fx * s, oy + fy * s); c.stroke(); c.setLineDash([]);
+    c.font = `${Math.round(s * 0.7)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.fillStyle = '#000';
+    c.fillText('🚩', ox + fx * s, oy + fy * s - Math.abs(Math.sin(Date.now() / 120)) * 4);
   }
   // Sélection
   if (sel) {
@@ -482,6 +493,7 @@ function attackModal(mode, ctx) {
     title: p.t === 'boss' ? `🐉 ${esc(p.boss.name)}` : mode === 'annex' ? '🏳️ Annexer le village' : `⚔️ ${esc(p.name || POI_TYPES[p.t].name)}`,
     enemyPow, siege: p.t === 'enemy' ? p.wall : null,
     onGo: async (payload) => {
+      await marchTo(x, y);
       const out = await ctx.act('/game/map-action', { x, y, action: mode, payload });
       if (out?.result?.battle) showBattle(out.result.battle, ctx);
     },
@@ -493,6 +505,7 @@ function warbandModal(wb, ctx) {
     title: `🏴 Intercepter ${esc(wb.name)}`, subtitle: `Bande errante de niveau ${wb.lvl} en marche vers votre château. Battez-la avant qu’elle n’arrive !`,
     enemyPow: wb.power, goLabel: 'Intercepter',
     onGo: async (payload) => {
+      await marchTo(wb.x, wb.y);
       const out = await ctx.act('/game/warband', { id: wb.id, payload });
       if (out?.result?.battle) showBattle(out.result.battle, ctx);
     },
@@ -612,5 +625,16 @@ export async function playAction(ctx, x = sel.x, y = sel.y) {
         ${r.training ? `<p>Entraînement réussi ! Prochaine récompense des catacombes dans ${esc(r.wait)}.</p>` : r.won ? `<p>Butin : ${rewardHTML(loot)} <span class="pill">✨ ${fmt(r.xp)} XP</span>${loot.relic ? ' <span class="pill gold">🏺 Relique !</span>' : ''}</p>` : `<p>${res.retreat ? 'Vous pourrez revenir quand vous voulez.' : 'Votre héros doit se reposer 3 minutes. Les ennemis vaincus reviendront, mais les blessures d’un boss restent.'}</p>`}
         <div class="row" style="justify-content:center"><button class="btn btn-primary" data-close>Continuer</button></div>
       </div>`, (root) => root.querySelector('[data-close]').addEventListener('click', closeModal));
+  });
+}
+
+/** Anime la marche de l'armée du château vers la cible (≈ 1 s), puis résout le combat. */
+function marchTo(x, y) {
+  if (!document.getElementById('world')) return Promise.resolve();
+  const d = Math.max(Math.abs(x - mapCenter()), Math.abs(y - mapCenter()));
+  march = { x, y, start: Date.now(), dur: Math.min(1600, 500 + d * 60) };
+  return new Promise((resolve) => {
+    const tick = () => { draw(); if (Date.now() - march.start < march.dur) requestAnimationFrame(tick); else { march = null; draw(); resolve(); } };
+    requestAnimationFrame(tick);
   });
 }

@@ -4,7 +4,7 @@
 import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/gameData.js';
 import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel, buildingUnlocked } from '/shared/rules.js';
 import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
-import { cityHTML } from './city.js';
+import { mountIso, updateIso, isoEnv, WEATHER_LABEL, SEASON_LABEL } from '../iso/kingdom.js';
 
 /** Texte décrivant l'effet du niveau actuel → niveau suivant. */
 function effectText(id, lvl, g) {
@@ -86,13 +86,57 @@ function buildingCard(id, g, res) {
 }
 
 export function render(g, res) {
-  const d = g.rateDetail;
-  const room = g.popCap - g.population;
   return `
     <div class="section-head">
       <div><h2>🏰 ${esc(g.name)}</h2><p>Chantiers : ${g.queue.length} / ${g.buildSlots} · Entrepôts : ${fmt(g.storageCap)} par ressource${g.titles.length ? ` · Titres : ${g.titles.map(esc).join(', ')}` : ''}</p></div>
     </div>
-    ${cityHTML(g)}
+    <div class="iso-wrap"><canvas id="iso" aria-label="Vue de votre royaume : touchez un bâtiment"></canvas>
+      <div class="iso-hud" id="iso-hud"></div><div class="iso-tip" id="iso-tip" hidden></div></div>
+    <div id="kingdom-body">${bodyHTML(g, res)}</div>`;
+}
+
+function hudHTML(g) {
+  const e = isoEnv();
+  const h = Math.floor(e.hour), m = String(Math.floor((e.hour % 1) * 60)).padStart(2, '0');
+  return `<span>${e.day > 0.5 ? '🌞' : '🌙'} ${h}:${m}</span><span>${SEASON_LABEL[e.season]}</span><span>${e.day < 0.4 && e.weather === 'clear' ? '🌙 Nuit claire' : WEATHER_LABEL[e.weather]}</span><span>${g.worldEvent.icon} ${esc(g.worldEvent.name)}</span>`;
+}
+
+export function afterRender(root, ctx) {
+  const cv = root.querySelector('#iso');
+  if (!cv) return;
+  const tip = root.querySelector('#iso-tip');
+  root.querySelector('#iso-hud').innerHTML = hudHTML(ctx.game());
+  mountIso(cv, ctx.game(), (id) => actions['city-building']({ dataset: { id } }), (id, ev) => {
+    if (!id) { tip.hidden = true; return; }
+    const g = ctx.game();
+    const job = g.queue.find((q) => q.building === id);
+    tip.innerHTML = `<b>${BUILDINGS[id].icon} ${BUILDINGS[id].name}</b> · ${g.buildings[id] ? `niv. ${g.buildings[id]}` : 'non construit'}${job ? ' · 🔨 en chantier' : ''}`;
+    const r = cv.getBoundingClientRect();
+    tip.style.left = `${ev.clientX - r.left + 12}px`; tip.style.top = `${ev.clientY - r.top + 12}px`;
+    tip.hidden = false;
+  });
+}
+
+/** Mise à jour sans recréer la vue isométrique (synchronisation toutes les 6 s). */
+export function refresh(root, g, res, ctx) {
+  const body = root.querySelector('#kingdom-body');
+  if (!body || !root.querySelector('#iso')) return false;
+  updateIso(g);
+  root.querySelector('#iso-hud').innerHTML = hudHTML(g);
+  const typing = body.contains(document.activeElement) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
+  if (!typing) {
+    const keep = root.querySelector('#vil-qty')?.value;
+    body.innerHTML = bodyHTML(g, res);
+    if (keep && root.querySelector('#vil-qty')) root.querySelector('#vil-qty').value = keep;
+  }
+  ctx.tick();
+  return true;
+}
+
+function bodyHTML(g, res) {
+  const d = g.rateDetail;
+  const room = g.popCap - g.population;
+  return `
 
     <div class="grid" style="margin-bottom:1rem">
       <section class="panel stack" id="population-panel">
@@ -118,13 +162,15 @@ export function render(g, res) {
         <dl class="kv">
           <dt>🪵 Bois</dt><dd>${rate(g.rates.wood)}</dd>
           <dt>🪨 Pierre</dt><dd>${rate(g.rates.stone)}</dd>
+          <dt>🔩 Fer</dt><dd>${rate(g.rates.iron)}</dd>
+          <dt>💠 Cristal</dt><dd>${rate(g.rates.crystal)} <small class="muted">(max ${fmt(g.crystalCap)})</small></dd>
           <dt>🌾 Récoltes</dt><dd class="ok">+${dec(d.foodProd)}</dd>
           <dt>&nbsp;&nbsp;– habitants</dt><dd class="bad">−${dec(d.villagerFood)}</dd>
           <dt>&nbsp;&nbsp;– entretien armée</dt><dd class="bad">−${dec(d.upkeep)}</dd>
           <dt>🌾 Nourriture nette</dt><dd class="${g.rates.food < 0 ? 'bad' : 'ok'}">${rate(g.rates.food)}</dd>
           <dt>🪙 Or (impôt + marché)</dt><dd>${rate(g.rates.gold)}</dd>
         </dl>
-        ${Object.values(d.income).some((v) => v > 0) ? `<p class="muted" style="margin:0;font-size:.85rem">Dont revenus des mines, vassaux et routes : ${['wood', 'stone', 'food', 'gold'].filter((r) => d.income[r] > 0).map((r) => `${RESOURCE_INFO[r].icon} +${dec(d.income[r])}`).join(' · ')} /min</p>` : ''}
+        ${Object.values(d.income).some((v) => v > 0) ? `<p class="muted" style="margin:0;font-size:.85rem">Dont revenus des mines, vassaux et routes : ${['wood', 'stone', 'food', 'iron', 'gold', 'crystal'].filter((r) => d.income[r] > 0).map((r) => `${RESOURCE_INFO[r].icon} +${dec(d.income[r])}`).join(' · ')} /min</p>` : ''}
         ${g.bonuses.prod ? `<p class="muted" style="margin:0;font-size:.85rem">Bonus de production actifs : ${g.bonuses.prod > 0 ? '+' : ''}${Math.round(g.bonuses.prod * 100)} %.</p>` : ''}
       </section>
     </div>

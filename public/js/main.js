@@ -15,6 +15,8 @@ import { auth, get, post } from './api.js';
 import { store } from './store.js';
 import { esc, fmt, short, rate, toast, openModal, closeModal, confirmBox } from './ui.js';
 import { startTutorial } from './tutorial.js';
+import { sound, say } from './audio/ambient.js';
+import { isoEnv } from './iso/kingdom.js';
 import * as kingdom from './views/kingdom.js';
 import * as adventure from './views/adventure.js';
 import * as army from './views/army.js';
@@ -76,6 +78,8 @@ const ctx = {
       const out = await post(path, body);
       store.setGame(out.state);
       if (successMsg) toast('success', successMsg);
+      if (path === '/game/recruit') say('recruit');
+      if (out.result?.battle) sound.battle(out.result.battle.winner === 'attacker');
       if (showMessage && out.result?.message) toast('success', 'Carte', out.result.message);
       if (out.result?.battle) reports.invalidate();
       setTimeout(() => poll(), 150); // affiche tout de suite les notifications liées à l'action
@@ -283,6 +287,8 @@ function navigate(view, initial = false) {
   store.view = view;
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   renderView();
+  const env = isoEnv();
+  sound.setContext({ view, weatherNow: env.weather, night: env.day < 0.4 });
   if (!initial) window.scrollTo({ top: 0, behavior: 'smooth' });
   VIEWS[view].load?.(ctx);
 }
@@ -341,7 +347,11 @@ async function poll(silent = false) {
     if (!store.game || out.state.serverTime >= store.game.serverTime) store.setGame(out.state);
     store.unread = out.unread;
     if (lastNotifId && !silent) {
-      for (const n of out.notifications) toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
+      for (const n of out.notifications) {
+        toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
+        if (/Construction terminée/.test(n.title)) say('build');
+        else if (/^⭐ Niveau/.test(n.title)) say('levelup');
+      }
       if (!$('#drawer').hidden) out.notifications.forEach(prependNotif);
       if (out.notifications.length) {
         reports.invalidate();
@@ -399,6 +409,13 @@ function openAccount() {
         </form>
       </section>` : ''}
     <section class="panel stack" style="margin-bottom:1rem">
+      <b>🎵 Son et immersion</b>
+      <label class="row"><input type="checkbox" data-snd="music" ${sound.prefs.music ? 'checked' : ''} style="width:auto"/> Musique dynamique</label>
+      <label class="row"><input type="checkbox" data-snd="ambience" ${sound.prefs.ambience ? 'checked' : ''} style="width:auto"/> Sons d’ambiance (oiseaux, pluie, grillons, orage)</label>
+      <label class="row"><input type="checkbox" data-snd="voices" ${sound.prefs.voices ? 'checked' : ''} style="width:auto"/> Voix des unités</label>
+      <label class="row">Volume <input type="range" min="0" max="1" step="0.05" value="${sound.prefs.volume}" id="snd-vol" style="flex:1"/></label>
+    </section>
+    <section class="panel stack" style="margin-bottom:1rem">
       <b>✒️ Renommer le royaume</b>
       <form id="f-rename" class="row"><input name="name" value="${esc(store.game.name)}" maxlength="40" style="flex:1" /><button class="btn">Renommer</button></form>
     </section>
@@ -407,6 +424,8 @@ function openAccount() {
       <span class="spacer"></span>
       <button class="btn btn-sm" id="b-logout">${p.isGuest ? 'Quitter' : 'Se déconnecter'}</button>
     </div>`, (root) => {
+    root.querySelectorAll('[data-snd]').forEach((el) => el.addEventListener('change', () => { sound.start(); sound.set(el.dataset.snd, el.checked); }));
+    root.querySelector('#snd-vol').addEventListener('input', (e) => { sound.start(); sound.set('volume', Number(e.target.value)); });
     root.querySelector('#f-upgrade')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -504,3 +523,8 @@ async function boot() {
 }
 
 boot();
+
+/* Son : démarre au premier geste (règle des navigateurs) et suit la météo du royaume. */
+addEventListener('pointerdown', () => sound.start(), { once: true });
+addEventListener('keydown', () => sound.start(), { once: true });
+setInterval(() => { const e = isoEnv(); sound.setContext({ weatherNow: e.weather, night: e.day < 0.4 }); }, 60000);
