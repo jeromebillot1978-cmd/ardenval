@@ -1,0 +1,85 @@
+/**
+ * ============================================================================
+ *  Construction optimisée du front-end (esbuild)
+ * ============================================================================
+ *  npm run build             → dist/web          (site Vercel)
+ *  npm run build:crazygames  → dist/crazygames + dist/ardenval-crazygames.zip
+ *
+ *  • Un seul fichier JS principal minifié (au lieu de ~40 requêtes), avec
+ *    découpage automatique : le mode action n'est téléchargé qu'au premier
+ *    lancement d'une aventure (chargement différé).
+ *  • CSS minifié, HTML allégé, empreintes de version pour le cache navigateur.
+ *  • Version CrazyGames : SDK v3 chargé, API absolue (Vercel), aucune
+ *    statistique tierce, aucun lien externe.
+ * ============================================================================
+ */
+import { build } from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const target = process.argv[2] === 'crazygames' ? 'crazygames' : 'web';
+const out = path.join(root, 'dist', target);
+const API = process.env.ARDENVAL_API || 'https://ardenval-dicu.vercel.app';
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(out, { recursive: true });
+
+// Les imports absolus « /shared/... » pointent vers public/shared.
+const sharedAlias = {
+  name: 'shared-alias',
+  setup(b) { b.onResolve({ filter: /^\/shared\// }, (a) => ({ path: path.join(root, 'public', a.path) })); },
+};
+
+const res = await build({
+  entryPoints: [path.join(root, 'public/js/main.js')],
+  bundle: true, splitting: true, format: 'esm', minify: true, sourcemap: false,
+  target: ['es2020', 'safari14'], outdir: path.join(out, 'js'), entryNames: 'app-[hash]', chunkNames: 'c-[hash]',
+  plugins: [sharedAlias], metafile: true, legalComments: 'none',
+});
+const mainFile = Object.keys(res.metafile.outputs).find((f) => res.metafile.outputs[f].entryPoint);
+const mainName = path.basename(mainFile);
+
+const css = await build({ entryPoints: [path.join(root, 'public/css/style.css')], bundle: true, minify: true, write: false, loader: { '.css': 'css' } });
+const cssText = css.outputFiles[0].text;
+const cssName = `style-${crypto.createHash('sha1').update(cssText).digest('hex').slice(0, 8)}.css`;
+fs.mkdirSync(path.join(out, 'css'));
+fs.writeFileSync(path.join(out, 'css', cssName), cssText);
+
+let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+html = html.replace('href="/css/style.css"', `href="css/${cssName}"`)
+  .replace(/<script type="module" src="\/js\/main\.js"><\/script>/, `<script type="module" src="js/${mainName}"></script>`)
+  .replace(/<link rel="modulepreload"[^>]*>\n?/g, '');
+if (target === 'crazygames') {
+  // Pas de statistiques Vercel ni de métadonnées de partage : la page vit dans le cadre CrazyGames.
+  html = html.replace(/\s*<!-- Statistiques de visites[\s\S]*?insights\/script\.js"><\/script>/, '')
+    .replace(/\s*<link rel="canonical"[^>]*>/, '')
+    .replace(/\s*<meta (property|name)="(og|twitter):[^>]*>/g, '')
+    .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '')
+    .replace('</head>', `  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n  <script>window.ARDENVAL_API = ${JSON.stringify(API)};</script>\n</head>`);
+} else {
+  fs.copyFileSync(path.join(root, 'public/og-image.jpg'), path.join(out, 'og-image.jpg'));
+}
+// Le bundle importe ses morceaux en chemins relatifs : on sert depuis la racine du dossier.
+html = html.replace(`src="js/${mainName}"`, `src="./js/${mainName}"`).replace(`href="css/${cssName}"`, `href="./css/${cssName}"`);
+fs.writeFileSync(path.join(out, 'index.html'), html);
+
+// Bilan des tailles (brut et compressé gzip)
+let raw = 0, gz = 0;
+const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+  const p = path.join(d, e.name);
+  if (e.isDirectory()) return walk(p);
+  const b = fs.readFileSync(p); raw += b.length; gz += zlib.gzipSync(b).length;
+});
+walk(out);
+console.log(`✔ ${target} : ${(raw / 1024).toFixed(0)} Ko (≈ ${(gz / 1024).toFixed(0)} Ko compressés) → ${path.relative(root, out)}`);
+
+if (target === 'crazygames') {
+  const zip = path.join(root, 'dist', 'ardenval-crazygames.zip');
+  fs.rmSync(zip, { force: true });
+  execSync(`cd "${out}" && zip -qr "${zip}" .`);
+  console.log(`✔ Archive à téléverser sur le portail développeur CrazyGames : ${path.relative(root, zip)}`);
+}

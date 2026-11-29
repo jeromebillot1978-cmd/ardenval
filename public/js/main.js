@@ -17,6 +17,11 @@ import { esc, fmt, short, rate, toast, openModal, closeModal, confirmBox } from 
 import { startTutorial } from './tutorial.js';
 import { sound, say } from './audio/ambient.js';
 import { isoEnv } from './iso/kingdom.js';
+import { platform } from './platform/crazygames.js';
+import { watchAd, dailyModal, rewardReveal, trackClient, adButton, SESSION } from './rewards.js';
+import { initOnboarding, updateOnboarding } from './onboarding.js';
+import * as stats from './views/stats.js';
+import { showBattle } from './views/map.js';
 import * as kingdom from './views/kingdom.js';
 import * as adventure from './views/adventure.js';
 import * as army from './views/army.js';
@@ -33,9 +38,9 @@ import * as alliance from './views/alliance.js';
 import * as chat from './views/chat.js';
 import * as chronicle from './views/chronicle.js';
 
-const VIEWS = { kingdom, adventure, hero, army, research, map, world, alliance, chat, quests, market, reports, achievements, chronicle, ranking };
+const VIEWS = { kingdom, adventure, hero, army, research, map, world, alliance, chat, quests, market, reports, achievements, chronicle, ranking, stats };
 /** Vues qui ne se redessinent pas à chaque synchronisation (données chargées à part). */
-const STATIC_VIEWS = new Set(['reports', 'ranking', 'chat', 'alliance', 'world']);
+const STATIC_VIEWS = new Set(['reports', 'ranking', 'chat', 'alliance', 'world', 'stats']);
 
 const $ = (s) => document.querySelector(s);
 let busy = false;
@@ -79,6 +84,10 @@ const ctx = {
       store.setGame(out.state);
       if (successMsg) toast('success', successMsg);
       if (path === '/game/recruit') say('recruit');
+      if (path === '/game/claim' && out.result) {
+        platform.happytime();
+        rewardReveal('📜 Récompense de quête', out.result, null, adButton(out.state, 'double', 'Doubler la récompense'));
+      }
       if (out.result?.battle) sound.battle(out.result.battle.winner === 'attacker');
       if (showMessage && out.result?.message) toast('success', 'Carte', out.result.message);
       if (out.result?.battle) reports.invalidate();
@@ -151,10 +160,30 @@ async function enterGame(player) {
   await poll(true); // mémorise la dernière notification sans la rejouer
   timers.push(setInterval(updateResbar, 250));
   timers.push(setInterval(tickTimers, 1000));
-  // Suivi en direct : toutes les 6 s quand l'onglet est visible.
-  timers.push(setInterval(() => { if (!document.hidden) poll(); }, 6000));
+  // Suivi en direct : toutes les 8 s quand l'onglet est visible (aucune requête en arrière-plan).
+  timers.push(setInterval(() => { if (!document.hidden) poll(); }, 8000));
   hideLoader();
-  if (!state.tutorialDone) setTimeout(runTutorial, 400);
+  platform.loadingStop();
+  platform.gameplayStart();
+  initOnboarding({ ctx, go: (v) => navigate(v, true), view: () => store.view, showBattle: (b) => showBattle(b, ctx) });
+  updateOnboarding(store.game);
+  // L'ancien tour guidé n'est plus lancé automatiquement : le coach des premières minutes le remplace (❔ le relance).
+  if (!state.tutorialDone) ctx.act('/game/tutorial-done');
+  trackClient('platform', platform.env);
+  timers.push(setInterval(() => { if (!document.hidden) trackClient('session'); }, 60000));
+  applyPlatformUI();
+  if (state.login?.claimable && state.onboarding?.done) setTimeout(() => dailyModal(ctx), 800);
+}
+
+/** Adapte l'interface à la plateforme (CrazyGames : pas de connexion externe, préférences). */
+function applyPlatformUI() {
+  document.body.classList.toggle('cg', platform.enabled);
+  const chatBtn = document.querySelector('#nav [data-view="chat"]');
+  if (chatBtn) chatBtn.hidden = !!platform.settings.disableChat;
+  const admin = ['jercat'].includes(String(store.player?.username || '').toLowerCase());
+  const statsBtn = document.querySelector('#nav [data-view="stats"]');
+  if (statsBtn) statsBtn.hidden = !admin;
+  if (platform.settings.muteAudio) sound.duck(true);
 }
 
 function stopGame() {
@@ -180,6 +209,7 @@ function hideLoader() {
 store.subscribe(() => {
   if ($('#game-screen').hidden) return;
   renderChrome();
+  updateOnboarding(store.game);
   if (STATIC_VIEWS.has(store.view)) return;
   // Les vues qui savent se mettre à jour elles-mêmes (carte) évitent un rendu complet.
   const v = VIEWS[store.view];
@@ -322,7 +352,7 @@ function tickTimers(allowRefresh = true) {
   });
 
   // Un chantier / raid / gisement arrive à échéance : synchronisation.
-  if (allowRefresh && expired && Date.now() - lastRefresh > 3000) refresh();
+  if (allowRefresh && expired && Date.now() - lastRefresh > 1200) refresh();
 }
 
 /* ========================================================================== */
@@ -347,10 +377,13 @@ async function poll(silent = false) {
     if (!store.game || out.state.serverTime >= store.game.serverTime) store.setGame(out.state);
     store.unread = out.unread;
     if (lastNotifId && !silent) {
+      const guided = store.game?.onboarding && !store.game.onboarding.done;
       for (const n of out.notifications) {
-        toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
+        // Pendant le tutoriel, les fenêtres de récompense suffisent : seuls les dangers et succès s'affichent.
+        if (!guided || n.type === 'danger' || n.type === 'achievement') toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
         if (/Construction terminée/.test(n.title)) say('build');
-        else if (/^⭐ Niveau/.test(n.title)) say('levelup');
+        else if (/^⭐ Niveau/.test(n.title)) { say('levelup'); platform.happytime(); levelUpModal(); }
+        else if (n.type === 'achievement') platform.happytime();
       }
       if (!$('#drawer').hidden) out.notifications.forEach(prependNotif);
       if (out.notifications.length) {
@@ -398,7 +431,8 @@ function openAccount() {
   openModal(`
     <h2>⚙️ Compte</h2>
     <p>Connecté en tant que <b>${esc(p.username)}</b>${p.isGuest ? ' <span class="pill">invité</span>' : ''}.</p>
-    ${p.isGuest ? `
+    ${platform.enabled ? `<p class="muted">Votre progression est liée à votre compte CrazyGames${store.game.profile?.username ? ` (<b>${esc(store.game.profile.username)}</b>)` : ''} et sauvegardée automatiquement.</p>` : ''}
+    ${p.isGuest && !platform.enabled ? `
       <section class="panel stack" style="margin-bottom:1rem">
         <b>💾 Protégez votre royaume</b>
         <span class="muted" style="font-size:.9rem">En tant qu’invité, votre partie est liée à ce navigateur. Créez un compte pour la retrouver partout (votre progression est conservée).</span>
@@ -422,7 +456,7 @@ function openAccount() {
     <div class="row">
       <button class="btn btn-danger btn-sm" id="b-reset">Recommencer une partie</button>
       <span class="spacer"></span>
-      <button class="btn btn-sm" id="b-logout">${p.isGuest ? 'Quitter' : 'Se déconnecter'}</button>
+      ${platform.enabled ? '' : `<button class="btn btn-sm btn-ghost" id="b-switch">Autre compte</button><button class="btn btn-sm" id="b-logout">${p.isGuest ? 'Quitter' : 'Se déconnecter'}</button>`}
     </div>`, (root) => {
     root.querySelectorAll('[data-snd]').forEach((el) => el.addEventListener('change', () => { sound.start(); sound.set(el.dataset.snd, el.checked); }));
     root.querySelector('#snd-vol').addEventListener('input', (e) => { sound.start(); sound.set('volume', Number(e.target.value)); });
@@ -445,7 +479,8 @@ function openAccount() {
         await ctx.act('/game/reset', {}, 'Nouvelle partie commencée.');
       }
     });
-    root.querySelector('#b-logout').addEventListener('click', async () => {
+    root.querySelector('#b-switch')?.addEventListener('click', () => { closeModal(); showAuth(); });
+    root.querySelector('#b-logout')?.addEventListener('click', async () => {
       if (p.isGuest && !(await confirmBox('Quitter ?', 'Sans compte, vous ne pourrez plus retrouver ce royaume invité depuis un autre navigateur. Il reste accessible ici tant que vous ne vous déconnectez pas.', 'Quitter quand même', true))) return;
       try { await post('/auth/logout'); } catch { /* ignoré */ }
       auth.token = null;
@@ -492,6 +527,27 @@ function bindGlobal() {
     if (handler) handler(el, ctx);
   });
 
+  // Boutons vidéo et récompenses : partout (vues, fenêtres, coach).
+  document.addEventListener('click', async (e) => {
+    const ad = e.target.closest('[data-ad]');
+    if (ad && !ad.disabled) {
+      closeModal();
+      const out = await watchAd(ctx, ad.dataset.ad, ad.dataset.building ? { building: ad.dataset.building } : {});
+      if (out && ad.dataset.ad === 'chest') rewardReveal('🎁 Coffre bonus', out.result.reward, out.result.item);
+      else if (out && ad.dataset.ad === 'double') rewardReveal('📺 Récompense doublée', out.result.reward);
+      return;
+    }
+    const rw = e.target.closest('[data-reward]');
+    if (rw) {
+      if (rw.dataset.reward === 'daily') dailyModal(ctx);
+      if (rw.dataset.reward === 'chest') {
+        const out = await ctx.act('/game/chest', {});
+        if (out) { platform.happytime(); rewardReveal('🧰 Coffre gratuit', out.result.reward, out.result.item); }
+      }
+    }
+    const more = e.target.closest('#nav-more');
+    if (more) openMoreMenu();
+  });
   $('#btn-bell').addEventListener('click', openDrawer);
   $('#drawer-close').addEventListener('click', () => { $('#drawer').hidden = true; });
   $('#btn-menu').addEventListener('click', openAccount);
@@ -503,26 +559,83 @@ function bindGlobal() {
   });
   // Retour sur l'onglet : synchronisation immédiate.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && store.game) poll(); });
-  window.addEventListener('session-expired', () => { auth.token = null; showAuth(); });
+  window.addEventListener('session-expired', () => { auth.token = null; stopGame(); if (platform.enabled) quickGuest(); else showAuth(); });
 }
 
 /* ========================================================================== */
 /*  Lancement                                                                 */
 /* ========================================================================== */
+/** Connexion automatique au compte CrazyGames (liaison de la partie invitée). */
+async function crazyAuth() {
+  const user = await platform.getUser();
+  if (!user) return false;
+  const token = await platform.getUserToken();
+  if (!token) return false;
+  try {
+    const out = await post('/auth/crazygames', { token, guestToken: auth.token });
+    auth.token = out.token;
+    await enterGame(out.player);
+    return true;
+  } catch (e) { console.warn('CrazyGames :', e.message); return false; }
+}
+
+/** Démarrage instantané : partie invitée créée sans formulaire (première récompense en < 30 s). */
+async function quickGuest() {
+  try {
+    const out = await post('/auth/guest');
+    auth.token = out.token;
+    await enterGame(out.player);
+  } catch (e) { console.error(e); showAuth(); }
+}
+
 async function boot() {
   bindAuth();
   bindGlobal();
-  if (!auth.token) return showAuth();
+  await platform.init();
+  platform.loadingStart();
+  platform.on('mute', (m) => sound.duck(m));
+  platform.on('chat', () => applyPlatformUI());
+  // Connexion à CrazyGames en cours de partie : on relie le royaume au compte.
+  platform.on('auth', async (user) => { if (user && store.player && !store.player.platform) { stopGame(); await crazyAuth(); } });
+  if (platform.enabled && await crazyAuth()) return;
+  if (!auth.token) return quickGuest();
   try {
     const { player } = await get('/auth/me');
     await enterGame(player);
   } catch {
     auth.token = null;
+    if (platform.enabled) return quickGuest();
     showAuth();
   }
 }
 
+/** Fenêtre de montée de niveau : ce qui vient d'être débloqué. */
+function levelUpModal() {
+  const g = store.game;
+  // Pas de fenêtre pendant le tutoriel guidé ni par-dessus une autre fenêtre (le toast suffit).
+  if (!g || $('#modal').hidden === false || (g.onboarding && !g.onboarding.done)) return;
+  const L = g.level;
+  const unlocks = [];
+  if (L === g.unlocks.alliance) unlocks.push('🤝 Les alliances (onglet Alliance)');
+  if (L === g.unlocks.titan) unlocks.push('🐲 Les titans du monde (onglet Monde)');
+  if (L === g.unlocks.pvp) unlocks.push('🏴 Les attaques entre royaumes');
+  if (L === 80) unlocks.push('🌫️ La Citadelle des Brumes');
+  rewardReveal(`⭐ Niveau ${L} !`, {}, null, `<p>Hôtel de ville jusqu’au niveau <b>${g.maxTownhall}</b>.</p>${unlocks.length ? `<p><b>Nouveau :</b><br>${unlocks.join('<br>')}</p>` : ''}`);
+}
+
+/** Menu « Plus » de la barre de navigation mobile. */
+function openMoreMenu() {
+  const items = [...document.querySelectorAll('#nav button[data-view].nav-extra')].filter((b) => !b.hidden);
+  openModal(`<h2>☰ Menu</h2><div class="more-grid">${items.map((b) => `<button class="more-item" data-go="${b.dataset.view}">${b.innerHTML}</button>`).join('')}</div>`, (root) => {
+    root.querySelectorAll('[data-go]').forEach((x) => x.addEventListener('click', () => { closeModal(); navigate(x.dataset.go); }));
+  });
+}
+
 boot();
+
+/* Pause CrazyGames : onglet caché = pas de jeu en cours. */
+document.addEventListener('visibilitychange', () => { if (document.hidden) platform.gameplayStop(); else if (store.game) platform.gameplayStart(); });
+void SESSION;
 
 /* Son : démarre au premier geste (règle des navigateurs) et suit la météo du royaume. */
 addEventListener('pointerdown', () => sound.start(), { once: true });

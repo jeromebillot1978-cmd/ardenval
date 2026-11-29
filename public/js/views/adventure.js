@@ -3,6 +3,7 @@
  *  - Catacombes du château : toujours disponibles, au niveau du royaume.
  *  - Tous les lieux jouables déjà découverts sur la carte.
  */
+import { adButton } from '../rewards.js';
 import { POI_TYPES } from '/shared/gameData.js';
 import { distanceFromCastle, formatDuration, mapCenter } from '/shared/rules.js';
 import { esc } from '../ui.js';
@@ -34,6 +35,7 @@ export function render(g) {
         <p class="muted" style="margin:.2rem 0 .6rem">Sous vos fondations grouillent squelettes, spectres et chauves-souris. Niveau adapté au vôtre (<b>niv. ${g.level}</b>). Rejouable à volonté, récompensé toutes les 10 minutes. Idéal pour apprendre les commandes.</p>
         ${wounded ? `<p class="bad">🩹 ${esc(g.hero.name)} est blessé : encore ${formatDuration(wounded)} de repos.</p>` : ''}
         ${btn(c, c, '🎮 Jouer maintenant')}
+        ${adButton(g, 'key', 'Clé de donjon : récompense des catacombes immédiate')}
       </div>
     </section>
 

@@ -14,9 +14,9 @@ import { TERRAINS, POI_TYPES, RESOURCE_INFO, UNITS, UNIT_ORDER, ENEMIES, RESOURC
 import { ABILITIES } from '/shared/content/enemies.js';
 import { exploreCost, unitStats, stackPower, distanceFromCastle, formatDuration, heroStats, heroAura, mapCenter } from '/shared/rules.js';
 import { armyPicker } from '../armyPicker.js';
+import { adButton } from '../rewards.js';
 import { fmt, short, costHTML, need, openModal, closeModal, esc, rewardHTML } from '../ui.js';
 import { battleHTML } from './reports.js';
-import { startActionRun } from '../action/index.js';
 
 /* ------------------------------- État local ------------------------------ */
 let sel = null;                              // case sélectionnée { x, y }
@@ -514,7 +514,10 @@ function warbandModal(wb, ctx) {
 
 /** Résultat d'une bataille dans la modale. */
 export function showBattle(battle, ctx) {
+  const g = ctx.game();
+  const revive = battle.winner !== 'attacker' && g?.ads?.revivable ? adButton(g, 'revive', 'Réanimer 60 % de l’armée et soigner le héros') : '';
   openModal(`${battleHTML(battle, 'attacker')}
+    ${revive ? `<div class="revive-box">💀 Défaite… mais tout n’est pas perdu. ${revive}</div>` : ''}
     <div class="row" style="justify-content:flex-end;margin-top:1rem">
       <button class="btn" data-go="reports">Voir les rapports</button>
       <button class="btn btn-primary" data-close>Continuer</button>
@@ -611,7 +614,7 @@ export async function playAction(ctx, x = sel.x, y = sel.y) {
   const run = out?.result?.run;
   if (!run) return;
   ctx.pausePolling?.(true);
-  startActionRun(run, async (res) => {
+  (await import('../action/index.js')).startActionRun(run, async (res) => {
     ctx.pausePolling?.(false);
     const end = await ctx.act('/game/map-action', { x, y, action: 'action-end', payload: { runId: run.id, ...res } });
     const r = end?.result;

@@ -7,7 +7,9 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
-    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js",
+    "build": "node scripts/build.mjs web",
+    "build:crazygames": "node scripts/build.mjs crazygames"
   },
   "license": "MIT",
   "dependencies": {
@@ -17,5 +19,8 @@
   "type": "module",
   "engines": {
     "node": "22.x"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
   }
 }

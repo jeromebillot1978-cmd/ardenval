@@ -4,6 +4,7 @@
 import { RESEARCH, RESEARCH_BRANCHES } from '/shared/gameData.js';
 import { formatDuration, researchLock } from '/shared/rules.js';
 import { costHTML, need, timerBar } from '../ui.js';
+import { adButton } from '../rewards.js';
 
 function techCard(id, g, res) {
   const t = RESEARCH[id];
@@ -16,7 +17,7 @@ function techCard(id, g, res) {
   let foot;
   if (running) {
     foot = `<div class="row"><span>📜 Niveau ${q.level} en cours</span><span class="spacer"></span><b data-countdown="${q.end}">${formatDuration(q.remaining)}</b></div>
-      ${timerBar(q.start, q.end)}<button class="btn btn-sm btn-ghost" data-action="cancel-research">Annuler (80 % remboursés)</button>`;
+      ${timerBar(q.start, q.end)}<div class="row">${q.remaining > 30 ? adButton(g, 'speedup', 'Accélérer −50 %', 'data-building="research"', 'btn-ad btn-sm') : ''}<button class="btn btn-sm btn-ghost" data-action="cancel-research">Annuler (80 % remboursés)</button></div>`;
   } else if (maxed) {
     foot = '<div class="effect ok">✔ Maîtrisée</div>';
   } else {

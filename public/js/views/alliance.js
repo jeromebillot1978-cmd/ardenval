@@ -19,7 +19,7 @@ function listHTML(g) {
       <td>${!mine ? `<button class="btn btn-sm btn-primary" data-action="join-alliance" data-id="${a.id}">${a.open ? 'Rejoindre' : 'Postuler'}</button>`
     : mine.id !== a.id && (mine.myRank !== 'member') ? `<button class="btn btn-sm" data-action="diplo" data-id="${a.id}" data-name="${esc(a.tag)}">Diplomatie</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Aucune alliance pour l’instant : fondez la première !</p>'}
-    ${!mine ? `<button class="btn btn-gold" data-action="create-alliance" ${g.level < 5 ? 'disabled' : ''}>🤝 Fonder une alliance (5 000 🪙, 2 000 🌾${g.level < 5 ? ', niveau 5' : ''})</button>` : ''}
+    ${!mine ? `<button class="btn btn-gold" data-action="create-alliance" ${g.level < g.unlocks.alliance ? 'disabled' : ''}>🤝 Fonder une alliance (1 500 🪙, 800 🌾${g.level < g.unlocks.alliance ? `, niveau ${g.unlocks.alliance}` : ''})</button>` : ''}
   </section>`;
 }
 

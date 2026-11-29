@@ -20,6 +20,8 @@
 const GW = 16, GH = 16;
 let cv, c, W = 0, H = 0, DPR = 1, TW = 64, TH = 32, OX = 0, OY = 0;
 let game = null, running = false, lastFrame = 0, onPick = null, hover = null;
+/** Qualité adaptative : 60 i/s visés ; si l'appareil peine (> 14 ms par image), 30 i/s et moins d'effets. */
+const perf = { interval: 1000 / 60, avg: 8, low: false, samples: 0 };
 let ground = null, groundKey = '';
 let walkers = [], particles = [], lights = [], emissive = [];
 let objects = [];
@@ -96,7 +98,7 @@ for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
 
 /* ------------------------------- Taille ---------------------------------- */
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = perf.low ? 1 : Math.min(2, window.devicePixelRatio || 1);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   TW = Math.min((W * 0.98) / GW * 1.0, (H * 0.98) / GH * 2) ; TH = TW / 2;
@@ -576,7 +578,7 @@ function sky(e, t) {
   }
 }
 function weatherFx(e, t, dt) {
-  const n = e.weather === 'rain' ? 4 : e.weather === 'storm' ? 7 : e.weather === 'snow' ? 2 : 0;
+  const n = Math.round((e.weather === 'rain' ? 4 : e.weather === 'storm' ? 7 : e.weather === 'snow' ? 2 : 0) * (perf.low ? 0.5 : 1));
   for (let i = 0; i < n; i++) {
     particles.push(e.weather === 'snow'
       ? { k: 'snow', x: Math.random() * W, y: -5, vx: 0.2 + Math.random() * 0.3, vy: 0.5 + Math.random() * 0.5, r: 1.5 + Math.random() * 1.5, life: 6 }
@@ -609,7 +611,8 @@ function stepParticles(dt) {
     else p.life -= 0.004 * k;
   }
   particles = particles.filter((p) => p.life > 0 && p.y < H + 20 && p.x > -60 && p.x < W + 60);
-  if (particles.length > 900) particles.splice(0, particles.length - 900);
+  const maxP = perf.low ? 350 : 900;
+  if (particles.length > maxP) particles.splice(0, particles.length - maxP);
 }
 function drawParticles(e) {
   for (const p of particles) {
@@ -655,9 +658,10 @@ function frame(ts) {
   if (!running) return;
   if (!cv.isConnected) { running = false; return; }
   requestAnimationFrame(frame);
-  if (document.hidden || ts - lastFrame < 33) return; // ~30 i/s
+  if (document.hidden || ts - lastFrame < perf.interval - 2) return;
   const dt = Math.min(100, ts - (lastFrame || ts));
   lastFrame = ts;
+  const t0 = performance.now();
   if (cv.clientWidth !== W || cv.clientHeight !== H) resize();
   const now = Date.now(), e = env(now);
   buildGround(e);
@@ -699,6 +703,14 @@ function frame(ts) {
   stepParticles(dt);
   drawParticles(e);
   lighting(e, now);
+  // Mesure du coût de l'image et ajustement automatique de la qualité.
+  const cost = performance.now() - t0;
+  perf.avg = perf.avg * 0.92 + cost * 0.08;
+  if (++perf.samples > 60) {
+    if (!perf.low && perf.avg > 14) { perf.low = true; perf.interval = 1000 / 30; DPR = 1; resize(); }
+    else if (perf.low && perf.avg < 6) { perf.low = false; perf.interval = 1000 / 60; }
+    perf.samples = 0;
+  }
 }
 
 /* ------------------------------- Interaction ----------------------------- */

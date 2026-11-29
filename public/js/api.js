@@ -2,6 +2,8 @@
  * Client HTTP de l'API : ajoute le jeton, décode le JSON, remonte les erreurs.
  */
 const TOKEN_KEY = 'ardenval_token';
+/** Adresse de l'API : même site par défaut ; absolue dans la version hébergée par CrazyGames. */
+export const API_BASE = (typeof window !== 'undefined' && window.ARDENVAL_API) || '';
 
 export const auth = {
   get token() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
@@ -17,7 +19,7 @@ export async function api(method, path, body) {
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(`${API_BASE}/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
     throw new Error('Serveur injoignable. Vérifiez votre connexion.');
   }

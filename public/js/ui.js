@@ -49,7 +49,10 @@ export function toast(type, title, message = '', ms = 4500) {
   el.className = `toast t-${type}`;
   el.innerHTML = `<b>${esc(title)}</b>${esc(message)}`;
   box.prepend(el);
-  while (box.children.length > 4) box.lastChild.remove();
+  // Sur téléphone, 2 messages au plus et plus courts : l'écran reste lisible.
+  const small = window.innerWidth < 700;
+  while (box.children.length > (small ? 2 : 4)) box.lastChild.remove();
+  if (small) ms = Math.min(ms, 3500);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
   el.addEventListener('click', () => el.remove());
 }

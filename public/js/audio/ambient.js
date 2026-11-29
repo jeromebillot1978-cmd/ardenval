@@ -186,7 +186,7 @@ const LINES = {
 };
 let lastVoice = 0;
 export function say(kind) {
-  if (!prefs.voices || !('speechSynthesis' in window)) return;
+  if (ducked || !prefs.voices || !('speechSynthesis' in window)) return;
   const now = Date.now();
   if (now - lastVoice < 2500) return;
   lastVoice = now;
@@ -246,3 +246,11 @@ export const sound = {
   },
 };
 void timer;
+
+/** Coupe temporairement tout le son (publicité, réglage « muteAudio » de CrazyGames). */
+let ducked = false;
+sound.duck = (on) => {
+  ducked = on;
+  if (ac) master.gain.value = on ? 0 : prefs.volume;
+  if (on && 'speechSynthesis' in window) speechSynthesis.cancel();
+};

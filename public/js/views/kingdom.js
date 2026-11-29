@@ -4,6 +4,7 @@
 import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/gameData.js';
 import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel, buildingUnlocked } from '/shared/rules.js';
 import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
+import { rewardsStrip, adButton } from '../rewards.js';
 import { mountIso, updateIso, isoEnv, WEATHER_LABEL, SEASON_LABEL } from '../iso/kingdom.js';
 
 /** Texte décrivant l'effet du niveau actuel → niveau suivant. */
@@ -57,7 +58,8 @@ function buildingCard(id, g, res) {
     foot = `
       <div class="row"><span>🔨 Niveau ${job.level} en construction</span><span class="spacer"></span><b data-countdown="${job.end}">${formatDuration(job.remaining)}</b></div>
       ${timerBar(job.start, job.end)}
-      <button class="btn btn-sm btn-ghost" data-action="cancel-build" data-id="${id}">Annuler (remboursé à 80 %)</button>`;
+      <div class="row">${job.remaining > 30 ? adButton(g, 'speedup', 'Accélérer −50 %', `data-building="${id}"`, 'btn-ad btn-sm') : ''}
+      <button class="btn btn-sm btn-ghost" data-action="cancel-build" data-id="${id}">Annuler (remboursé à 80 %)</button></div>`;
   } else if (maxed) {
     foot = `<div class="effect ok">✔ Niveau maximum atteint</div>`;
   } else {
@@ -136,7 +138,7 @@ export function refresh(root, g, res, ctx) {
 function bodyHTML(g, res) {
   const d = g.rateDetail;
   const room = g.popCap - g.population;
-  return `
+  return `${rewardsStrip(g)}
 
     <div class="grid" style="margin-bottom:1rem">
       <section class="panel stack" id="population-panel">
