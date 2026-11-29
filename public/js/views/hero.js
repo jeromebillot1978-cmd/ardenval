@@ -106,7 +106,7 @@ export function render(g, res) {
     <section class="panel" style="margin-top:1rem">
       <h3>🍺 Taverne — compagnie de héros</h3>
       ${g.buildings.tavern ? `
-        <p class="muted">Places en réserve : <b>${(g.heroRoster || []).length} / ${tav.slots}</b>. Nouveaux aventuriers dans <b data-countdown="${Date.now() + tav.refreshIn * 1000}">${formatDuration(tav.refreshIn)}</b>.</p>
+        <p class="muted">Places en réserve : <b>${(g.heroRoster || []).length} / ${tav.slots}</b>. Nouveaux aventuriers dans <b data-countdown="${g.serverTime + tav.refreshIn * 1000}">${formatDuration(tav.refreshIn)}</b>.</p>
         <div class="grid">${(g.heroRoster || []).map((r) => `
           <article class="card"><div class="card-head"><div class="mini-portrait">${portraitSVG(r.appearance, r.cls, 56)}</div>
           <div style="flex:1"><div class="card-title">${esc(r.name)}</div><div class="lvl">${HERO_CLASSES[r.cls].icon} ${HERO_CLASSES[r.cls].name} · niv. ${r.level}</div></div></div>

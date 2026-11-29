@@ -2,14 +2,15 @@
  * Vue « Marché » : achat/vente à prix dynamiques (cours partagés par tous les
  * royaumes), marchands itinérants et caravanes vers les royaumes alliés.
  */
-import { RESOURCE_INFO } from '/shared/gameData.js';
+import { RESOURCE_INFO, RESOURCES, RARITIES, ITEM_SLOTS } from '/shared/gameData.js';
 import { formatDuration } from '/shared/rules.js';
 import { get } from '../api.js';
-import { fmt, need, esc } from '../ui.js';
+import { fmt, need, esc, openModal, closeModal } from '../ui.js';
 
 let data = null;
 let loadedAt = 0;
-const TRADABLE = ['wood', 'stone', 'food'];
+const TRADABLE = ['wood', 'stone', 'food', 'iron', 'crystal'];
+let auctions = null;
 
 /** Mini-graphique de l'historique des cours (24 points, 5 min chacun). */
 function sparkline(hist, color) {
@@ -70,10 +71,51 @@ export function render(g, res) {
     <section class="panel" style="margin-top:1rem"><h3>💡 Conseils de marchand</h3>
       <p class="muted" style="margin:0">Achetez quand le cours est sous la référence (vert), vendez quand il est au-dessus (rouge). Les grosses ventes font chuter le prix : fractionnez-les. Pour échanger à meilleur taux, ouvrez une ambassade avec un royaume allié sur la carte et envoyez des caravanes.</p>
     </section>
+    ${auctionHTML(g)}
     ${caravans}`;
 }
 
+/** Hôtel des ventes : lots mis en vente par les autres joueurs, payés en or. */
+function auctionHTML(g) {
+  const rows = auctions || [];
+  return `<section class="panel" style="margin-top:1rem">
+    <div class="row"><h3 style="margin:0">🏦 Hôtel des ventes</h3><span class="muted">Ressources et objets entre joueurs · commission 5 % · 48 h</span><span class="spacer"></span>
+      <button class="btn btn-sm btn-gold" data-action="ah-sell">Mettre en vente</button><button class="btn btn-sm" data-action="ah-reload">↻</button></div>
+    ${!auctions ? '<p class="muted">Chargement…</p>' : rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Lot</th><th>Vendeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
+    ${rows.map((a) => `<tr class="${a.mine ? 'me' : ''}"><td>${a.kind === 'item' ? `<b style="color:${a.rarityColor}">${a.item.icon} ${esc(a.item.name)}</b> <small class="muted">${RARITIES[a.item.rarity].name} · ${ITEM_SLOTS[a.item.slot].name} · niv. ${a.item.level}</small>`
+    : `${RESOURCE_INFO[a.res].icon} <b>${fmt(a.qty)}</b> ${RESOURCE_INFO[a.res].name} <small class="muted">(${a.unit} 🪙/u)</small>`}</td>
+      <td>${esc(a.seller)}</td><td class="num">${fmt(a.price)} 🪙</td>
+      <td>${a.mine ? `<button class="btn btn-sm btn-ghost" data-action="ah-cancel" data-id="${a.id}">Retirer</button>` : `<button class="btn btn-sm btn-primary" data-action="ah-buy" data-id="${a.id}" ${need({ gold: a.price })}>Acheter</button>`}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted">Aucun lot en vente. Soyez le premier marchand !</p>'}
+  </section>`;
+}
+async function loadAuctions(ctx) {
+  try { auctions = (await get('/world/auctions')).auctions; } catch (e) { ctx.toast('error', 'Hôtel des ventes', e.message); }
+  ctx.rerender();
+}
+function sellModal(ctx) {
+  const g = ctx.game();
+  openModal(`<h2>🏦 Mettre en vente</h2><form id="ah-form" class="stack">
+    <label>Type de lot<select id="ah-kind"><option value="res">Ressources</option>${(g.inventory || []).length ? '<option value="item">Objet de l’inventaire</option>' : ''}</select></label>
+    <div id="ah-res" class="stack"><select id="ah-r">${RESOURCES.filter((r) => r !== 'gold').map((r) => `<option value="${r}">${RESOURCE_INFO[r].icon} ${RESOURCE_INFO[r].name}</option>`).join('')}</select>
+    <input id="ah-qty" type="number" min="10" value="1000"/></div>
+    <div id="ah-item" hidden><select id="ah-it">${(g.inventory || []).map((it) => `<option value="${it.id}">${it.icon} ${esc(it.name)} (${RARITIES[it.rarity].name})</option>`).join('')}</select></div>
+    <label>Prix total en or<input id="ah-price" type="number" min="1" value="500"/></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" id="ah-no">Annuler</button><button class="btn btn-gold">Mettre en vente</button></div></form>`, (root) => {
+    const kind = root.querySelector('#ah-kind');
+    kind.addEventListener('change', () => { root.querySelector('#ah-res').hidden = kind.value !== 'res'; root.querySelector('#ah-item').hidden = kind.value !== 'item'; });
+    root.querySelector('#ah-no').addEventListener('click', closeModal);
+    root.querySelector('#ah-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = { kind: kind.value, res: root.querySelector('#ah-r').value, qty: Math.floor(Number(root.querySelector('#ah-qty').value)), item: root.querySelector('#ah-it')?.value, price: Math.floor(Number(root.querySelector('#ah-price').value)) };
+      closeModal();
+      if (await ctx.act('/world/auction/list', body)) loadAuctions(ctx);
+    });
+  });
+}
+
 export async function load(ctx, force = false) {
+  loadAuctions(ctx);
   if (!force && data && Date.now() - loadedAt < 20000) return;
   try { data = (await get('/game/market')).result; loadedAt = Date.now(); } catch (e) { ctx.toast('error', 'Marché', e.message); }
   ctx.rerender();
@@ -91,6 +133,10 @@ async function trade(side, r, ctx) {
 }
 
 export const actions = {
+  'ah-reload': (el, ctx) => loadAuctions(ctx),
+  'ah-sell': (el, ctx) => sellModal(ctx),
+  'ah-buy': async (el, ctx) => { if (await ctx.act('/world/auction/buy', { id: Number(el.dataset.id) })) loadAuctions(ctx); },
+  'ah-cancel': async (el, ctx) => { if (await ctx.act('/world/auction/cancel', { id: Number(el.dataset.id) })) loadAuctions(ctx); },
   'mk-buy': (el, ctx) => trade('buy', el.dataset.res, ctx),
   'mk-sell': (el, ctx) => trade('sell', el.dataset.res, ctx),
   'mk-max': (el, ctx) => { document.getElementById(`mk-${el.dataset.res}`).value = Math.max(10, Math.floor(ctx.res()[el.dataset.res])); },

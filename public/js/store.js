@@ -16,6 +16,7 @@ export const store = {
   setGame(game) {
     this.game = game;
     this.receivedAt = Date.now();
+    if (game) game.__recv = this.receivedAt;
     for (const fn of this.listeners) fn(game);
   },
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },

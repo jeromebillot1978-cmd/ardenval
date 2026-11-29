@@ -13,6 +13,7 @@
 import { TERRAINS, POI_TYPES, RESOURCE_INFO, UNITS, UNIT_ORDER, ENEMIES, RESOURCES } from '/shared/gameData.js';
 import { ABILITIES } from '/shared/content/enemies.js';
 import { exploreCost, unitStats, stackPower, distanceFromCastle, formatDuration, heroStats, heroAura, mapCenter } from '/shared/rules.js';
+import { armyPicker } from '../armyPicker.js';
 import { fmt, short, costHTML, need, openModal, closeModal, esc, rewardHTML } from '../ui.js';
 import { battleHTML } from './reports.js';
 import { startActionRun } from '../action/index.js';
@@ -31,6 +32,7 @@ const POI_ICON = (p) => {
   if (p.t === 'village' && p.done) return p.status === 'allied' ? '🤝' : '🏳️';
   if (p.t === 'mine' && p.owned) return '⛏️';
   if (p.t === 'enemy' && p.done) return '🏳️';
+  if (p.t === 'secret') return p.done ? '🌟' : '✨';
   if (p.t === 'boss' && p.done) return '💀';
   return POI_TYPES[p.t]?.icon || '❔';
 };
@@ -54,8 +56,8 @@ const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (
 function sentPower(sent, withHero) {
   let p = 0;
   for (const [u, n] of Object.entries(sent)) if (n > 0) p += stackPower(unitStats(u, game.unitLevels[u], game.bonuses), n);
-  p *= 1 + heroAura(game.level);
-  if (withHero) p += stackPower(heroStats(game.level, game.bonuses), 1);
+  p *= 1 + (game.hero.aura || 0);
+  if (withHero) p += stackPower(game.hero.stats, 1);
   return Math.round(p);
 }
 const armyList = (army) => Object.entries(army || {}).filter(([, n]) => n > 0)
@@ -164,6 +166,24 @@ function draw() {
       c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#fff'; c.font = `800 ${Math.round(r * 1.15)}px system-ui,sans-serif`; c.fillText(p.lvl, bx, by + 1);
     }
+  }
+  // Bandes errantes : déplacement interpolé vers le château, bannière noire.
+  const c0 = mapCenter();
+  const tnow = Date.now();
+  for (const wb of game.map.warbands || []) {
+    const left = Math.max(0, wb.nextStep * 1000 - (tnow - (game.__recv || tnow)));
+    const k = 1 - Math.min(1, left / 90000);
+    const fx = wb.x + Math.sign(c0 - wb.x) * k, fy = wb.y + Math.sign(c0 - wb.y) * k;
+    const px = ox + fx * s, py = oy + fy * s;
+    const visible = terrainAt(wb.y * N() + wb.x) !== '.';
+    c.globalAlpha = visible ? 1 : 0.45;
+    c.fillStyle = 'rgba(208,86,63,.35)';
+    c.beginPath(); c.arc(px + s / 2, py + s / 2, s * (0.42 + 0.05 * Math.sin(tnow / 300)), 0, Math.PI * 2); c.fill();
+    c.font = `${Math.round(s * 0.6)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    c.fillStyle = '#000';
+    c.fillText('🏴', px + s / 2, py + s / 2 + s * 0.04);
+    c.globalAlpha = 1;
+    if (s >= 26) { c.fillStyle = '#d0563f'; c.font = `800 ${Math.round(s * 0.2)}px system-ui,sans-serif`; c.fillText(wb.lvl, px + s * 0.8, py + s * 0.2); }
   }
   // Sélection
   if (sel) {
@@ -281,6 +301,13 @@ function panelHTML(g, res) {
   const t = g.map.terrain[i];
   const p = g.map.pois.find((q) => q.i === i);
   const coord = `<span class="muted">(${x + 1}, ${y + 1}) · distance ${distanceFromCastle(x, y)}</span>`;
+  const wb = (g.map.warbands || []).find((w) => w.x === x && w.y === y);
+  if (wb) {
+    return `<h3>🏴 ${esc(wb.name)} <span class="lvl">· niveau ${wb.lvl}</span></h3>${coord}
+      <p class="muted">Une bande ennemie marche vers votre château. Prochain pas dans <b>${formatDuration(wb.nextStep)}</b>. Son armée est choisie pour contrer la vôtre !</p>
+      <p>Puissance : <b class="bad">${fmt(wb.power)}</b></p><p>${armyList(wb.army)}</p>
+      ${t === '.' ? '<p class="bad">Elle se cache dans le brouillard : explorez sa case pour l’intercepter.</p>' : `<button class="btn btn-danger" data-action="warband" data-id="${wb.id}">⚔️ Intercepter</button>`}`;
+  }
 
   if (t === '.') {
     const head = p?.known ? '<h3>💰 Trésor repéré</h3><p class="muted">Un parchemin indique un coffre enfoui ici. Explorez la case pour le déterrer.</p>' : '<h3>🌫️ Terres inconnues</h3>';
@@ -378,6 +405,10 @@ function panelHTML(g, res) {
         <button class="btn btn-gold" data-action="riddle">❓ Écouter l’énigme</button>`;
     case 'treasure':
       return `${head('Trésor')}<p class="ok">💰 Le coffre a été déterré.</p>`;
+    case 'secret':
+      if (p.done) return `${head(p.name)}<p class="ok">🌟 Vous avez percé ce secret.</p>`;
+      return `${head(p.name)}<p class="muted">L’Œil des brumes révèle un lieu étrange : sanctuaire, bosquet, bibliothèque ou ermite…</p>
+        <button class="btn btn-gold" data-action="secret">✨ Percer le secret</button>`;
     default:
       return `${head(info?.name || 'Lieu')}<p class="muted">${ter.flavor}</p>`;
   }
@@ -401,7 +432,8 @@ export function render(g, res) {
         <canvas id="minimap" class="minimap" aria-label="Mini-carte"></canvas>
         <div class="legend">
           ${Object.entries(TERRAINS).map(([, t]) => `<span><i style="background:${t.color}"></i>${t.name}</span>`).join('')}
-          ${['village', 'ruins', 'mine', 'dungeon', 'camp', 'enemy', 'ally', 'boss', 'riddle', 'treasure'].map((k) => `<span>${POI_TYPES[k].icon} ${POI_TYPES[k].name}</span>`).join('')}
+          <span>🏴 Bande errante</span>
+          ${['village', 'ruins', 'mine', 'dungeon', 'camp', 'enemy', 'ally', 'boss', 'riddle', 'treasure', 'secret'].map((k) => `<span>${POI_TYPES[k].icon} ${POI_TYPES[k].name}</span>`).join('')}
         </div>
       </div>
       <aside class="panel stack tile-panel" id="tile-panel">${panelHTML(g, res)}</aside>
@@ -419,6 +451,8 @@ export function afterRender(root, ctx) {
   // Les polices emoji peuvent arriver après le premier dessin : on redessine.
   document.fonts?.ready.then(() => draw());
   setTimeout(draw, 350);
+  // Animation douce des bandes errantes (pulsation et marche).
+  if (!window.__mapAnim) window.__mapAnim = setInterval(() => { if (document.getElementById('world') && game?.map?.warbands?.length) draw(); }, 400);
   if (!window.__mapResize) {
     window.__mapResize = true;
     addEventListener('resize', () => { if (document.getElementById('world')) draw(); });
@@ -443,64 +477,25 @@ function attackModal(mode, ctx) {
   const i = sel.y * g.map.size + sel.x;
   const p = g.map.pois.find((q) => q.i === i);
   const enemyPow = p.t === 'dungeon' ? p.floors.filter((f) => !f.cleared).reduce((a, f) => a + f.power, 0) * 0.75 : p.power;
-  const owned = UNIT_ORDER.filter((u) => g.army[u] > 0);
-  const heroOk = !g.hero.woundedFor;
-  if (!owned.length && !heroOk) {
-    openModal(`<h2>Aucune troupe disponible</h2><p>Recrutez des soldats dans l’onglet Armée (votre héros est blessé).</p><button class="btn btn-primary" data-go="army">Aller à l’Armée</button>`, (root) => {
-      root.querySelector('[data-go]').addEventListener('click', () => { closeModal(); ctx.go('army'); });
-    });
-    return;
-  }
   const { x, y } = sel;
-  openModal(`
-    <h2>${p.t === 'boss' ? `🐉 ${esc(p.boss.name)}` : mode === 'annex' ? '🏳️ Annexer le village' : `⚔️ ${esc(p.name || POI_TYPES[p.t].name)}`}</h2>
-    <p class="muted">Choisissez vos troupes. Les survivants rentrent aussitôt au château.</p>
-    <div class="stack">
-      <label class="row hero-line"><input type="checkbox" id="send-hero" ${heroOk ? 'checked' : 'disabled'} style="width:auto"/>
-        <span>🦸 ${esc(g.hero.name)} ${heroOk ? `<span class="muted">(aura +${Math.round(g.hero.aura * 100)} % atk)</span>` : `<span class="bad">blessé ${formatDuration(g.hero.woundedFor)}</span>`}</span></label>
-      ${owned.map((u) => `
-      <label class="row" style="justify-content:space-between">
-        <span>${UNITS[u].icon} ${UNITS[u].name} <span class="muted">(${fmt(g.army[u])})</span></span>
-        <span class="row"><input type="number" min="0" max="${g.army[u]}" value="${g.army[u]}" data-send="${u}" style="width:100px"/>
-        <button type="button" class="btn btn-sm" data-allnone="${u}">Tout/0</button></span>
-      </label>`).join('')}
-    </div>
-    <div class="power-compare">
-      <div><div class="muted">Vos troupes</div><div class="big ok" id="pw-me">0</div></div>
-      <div class="big">⚔️</div>
-      <div><div class="muted">Ennemis</div><div class="big bad">${fmt(enemyPow)}</div></div>
-    </div>
-    <p id="pw-verdict" style="text-align:center;font-weight:700"></p>
-    <div class="row" style="justify-content:flex-end">
-      <button class="btn btn-ghost" id="atk-cancel">Annuler</button>
-      <button class="btn btn-danger" id="atk-go">Lancer l’assaut</button>
-    </div>`, (root) => {
-    const inputs = [...root.querySelectorAll('[data-send]')];
-    const heroBox = root.querySelector('#send-hero');
-    const read = () => Object.fromEntries(inputs.map((el) => [el.dataset.send, Math.max(0, Math.min(Number(el.max), Math.floor(Number(el.value) || 0)))]));
-    const refreshPw = () => {
-      const pw = sentPower(read(), heroBox.checked);
-      root.querySelector('#pw-me').textContent = fmt(pw);
-      const r = pw / Math.max(1, enemyPow);
-      const v = root.querySelector('#pw-verdict');
-      v.textContent = r >= 1.8 ? '✅ Victoire très probable' : r >= 1.2 ? '🟢 Avantage — quelques pertes' : r >= 0.9 ? '🟠 Combat incertain' : '🔴 Assaut très risqué';
-      v.className = r >= 1.2 ? 'ok' : r >= 0.9 ? 'gold' : 'bad';
-    };
-    inputs.forEach((el) => el.addEventListener('input', refreshPw));
-    heroBox.addEventListener('change', refreshPw);
-    root.querySelectorAll('[data-allnone]').forEach((b) => b.addEventListener('click', () => {
-      const el = root.querySelector(`[data-send="${b.dataset.allnone}"]`);
-      el.value = Number(el.value) > 0 ? 0 : el.max;
-      refreshPw();
-    }));
-    refreshPw();
-    root.querySelector('#atk-cancel').addEventListener('click', closeModal);
-    root.querySelector('#atk-go').addEventListener('click', async () => {
-      const payload = { army: read(), hero: heroBox.checked };
-      closeModal();
+  armyPicker(ctx, {
+    title: p.t === 'boss' ? `🐉 ${esc(p.boss.name)}` : mode === 'annex' ? '🏳️ Annexer le village' : `⚔️ ${esc(p.name || POI_TYPES[p.t].name)}`,
+    enemyPow, siege: p.t === 'enemy' ? p.wall : null,
+    onGo: async (payload) => {
       const out = await ctx.act('/game/map-action', { x, y, action: mode, payload });
       if (out?.result?.battle) showBattle(out.result.battle, ctx);
-    });
+    },
+  });
+}
+
+function warbandModal(wb, ctx) {
+  armyPicker(ctx, {
+    title: `🏴 Intercepter ${esc(wb.name)}`, subtitle: `Bande errante de niveau ${wb.lvl} en marche vers votre château. Battez-la avant qu’elle n’arrive !`,
+    enemyPow: wb.power, goLabel: 'Intercepter',
+    onGo: async (payload) => {
+      const out = await ctx.act('/game/warband', { id: wb.id, payload });
+      if (out?.result?.battle) showBattle(out.result.battle, ctx);
+    },
   });
 }
 
@@ -592,6 +587,8 @@ export const actions = {
     if (out?.result?.battle) showBattle(out.result.battle, ctx);
   },
   'attack-modal': (el, ctx) => attackModal(el.dataset.mode, ctx),
+  warband: (el, ctx) => { const wb = (ctx.game().map.warbands || []).find((w) => w.id === el.dataset.id); if (wb) warbandModal(wb, ctx); },
+  secret: (el, ctx) => ctx.act('/game/secret', sel, null, true),
   'action-mode': (el, ctx) => playAction(ctx),
 };
 

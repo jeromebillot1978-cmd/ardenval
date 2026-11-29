@@ -24,10 +24,16 @@ import * as market from './views/market.js';
 import * as reports from './views/reports.js';
 import * as achievements from './views/achievements.js';
 import * as ranking from './views/ranking.js';
+import * as hero from './views/hero.js';
+import * as research from './views/research.js';
+import * as world from './views/world.js';
+import * as alliance from './views/alliance.js';
+import * as chat from './views/chat.js';
+import * as chronicle from './views/chronicle.js';
 
-const VIEWS = { kingdom, adventure, army, map, quests, market, reports, achievements, ranking };
+const VIEWS = { kingdom, adventure, hero, army, research, map, world, alliance, chat, quests, market, reports, achievements, chronicle, ranking };
 /** Vues qui ne se redessinent pas à chaque synchronisation (données chargées à part). */
-const STATIC_VIEWS = new Set(['reports', 'ranking']);
+const STATIC_VIEWS = new Set(['reports', 'ranking', 'chat', 'alliance', 'world']);
 
 const $ = (s) => document.querySelector(s);
 let busy = false;

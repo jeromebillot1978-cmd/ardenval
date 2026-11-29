@@ -17,8 +17,8 @@ import * as repo from '../repo.js';
 import { GameError, assert } from '../utils/errors.js';
 
 const TRADABLE = Object.keys(MARKET_BASE);
-const CYCLE = { wood: 2 * 3600e3, stone: 3 * 3600e3, food: 4 * 3600e3 };
-const PHASE = { wood: 0, stone: 2.1, food: 4.2 };
+const CYCLE = { wood: 2 * 3600e3, stone: 3 * 3600e3, food: 4 * 3600e3, iron: 5 * 3600e3, crystal: 7 * 3600e3 };
+const PHASE = { wood: 0, stone: 2.1, food: 4.2, iron: 1.3, crystal: 3.4 };
 const ELASTICITY = 25000; // quantité qui déplace le prix d'un facteur e
 const HIST_STEP = 5 * 60e3;
 
