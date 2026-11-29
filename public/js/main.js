@@ -77,6 +77,8 @@ const ctx = {
    * @param showMessage affiche result.message renvoyé par le serveur
    */
   async act(path, body = {}, successMsg = null, showMessage = false) {
+    // Une action déjà en cours : on attend brièvement au lieu d'ignorer le geste du joueur.
+    for (let i = 0; busy && i < 40; i++) await new Promise((r) => setTimeout(r, 100));
     if (busy) return null;
     busy = true;
     try {
@@ -168,7 +170,7 @@ async function enterGame(player) {
   initOnboarding({ ctx, go: (v) => navigate(v, true), view: () => store.view, showBattle: (b) => showBattle(b, ctx) });
   updateOnboarding(store.game);
   // L'ancien tour guidé n'est plus lancé automatiquement : le coach des premières minutes le remplace (❔ le relance).
-  if (!state.tutorialDone) ctx.act('/game/tutorial-done');
+  if (!state.tutorialDone) post('/game/tutorial-done').catch(() => {}); // silencieux : ne bloque pas les actions du joueur
   trackClient('platform', platform.env);
   timers.push(setInterval(() => { if (!document.hidden) trackClient('session'); }, 60000));
   applyPlatformUI();
