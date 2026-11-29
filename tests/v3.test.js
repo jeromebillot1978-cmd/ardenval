@@ -225,7 +225,7 @@ test('hôtel des ventes : mise en vente, achat, paiement différé du vendeur', 
   r = await call('POST', '/world/auction/buy', { id: lot.id });
   assert.equal(r.status, 200);
   r = await call('GET', '/game/state', null, 'b');
-  assert.equal(r.data.state.resources.gold, Math.floor(goldB + 4750));
+  assert.ok(Math.abs(r.data.state.resources.gold - Math.floor(goldB + 4750)) <= 5, "or du vendeur (± production pendant le test)");
 });
 
 test('conquête : territoire, titan et attaque d’un autre joueur en guerre', async () => {

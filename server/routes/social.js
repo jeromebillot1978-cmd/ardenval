@@ -75,10 +75,12 @@ router.post('/track', ah(async (req, res) => {
   const kind = String(req.body?.kind || '');
   const value = String(req.body?.value ?? '').slice(0, 40);
   const session = String(req.body?.session || '').replace(/[^a-z0-9]/gi, '').slice(0, 32);
-  await tx(async (db) => {
-    if (session.length >= 8) await repo.upsertSession(db, session, req.player.id, now);
-    if (CLIENT_EVENTS.has(kind)) await track(db, req.player.id, kind, value, now);
-  });
+  try {
+    await tx(async (db) => {
+      if (session.length >= 8) await repo.upsertSession(db, session, req.player.id, now);
+      if (CLIENT_EVENTS.has(kind)) await track(db, req.player.id, kind, value, now);
+    });
+  } catch (e) { console.warn('[track]', e.message); } // les statistiques ne doivent jamais gêner le jeu
   res.json({ ok: true });
 }));
 

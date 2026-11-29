@@ -173,11 +173,9 @@ export const insertEvent = (db, playerId, kind, value, now) =>
   db.run('INSERT INTO events (player_id, kind, value, created_at) VALUES ($1, $2, $3, $4)', [playerId, kind, String(value ?? ''), now]);
 export const markDay = (db, playerId, day) =>
   db.run('INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING', [playerId, day]);
-export async function upsertSession(db, id, playerId, now) {
-  const row = await db.get('SELECT player_id FROM sessions WHERE id = $1', [id]);
-  if (!row) await db.run('INSERT INTO sessions (id, player_id, started_at, last_at) VALUES ($1, $2, $3, $3)', [id, playerId, now]);
-  else if (row.player_id === playerId) await db.run('UPDATE sessions SET last_at = $1 WHERE id = $2', [now, id]);
-}
+export const upsertSession = (db, id, playerId, now) => db.run(
+  'INSERT INTO sessions (id, player_id, started_at, last_at) VALUES ($1, $2, $3, $3) ON CONFLICT (id) DO UPDATE SET last_at = excluded.last_at WHERE sessions.player_id = excluded.player_id',
+  [id, playerId, now]);
 
 /* Statistiques (tableau de bord administrateur) */
 export const statPlayers = (db, since) => db.all('SELECT id, created_at, is_guest FROM players WHERE is_bot = 0 AND created_at >= $1', [since]);
