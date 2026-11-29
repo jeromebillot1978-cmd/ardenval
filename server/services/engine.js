@@ -28,6 +28,7 @@ import { newHero, upgradeHero, addHeroXp, maybeDropItem, makeArtefact, giveItem,
 import { tickResearch } from './research.js';
 import { tickWarbands } from './warbands.js';
 import { getSecrets } from './secrets.js';
+import { ensureOnboarding, tickLogin, rememberDefeat } from './retention.js';
 
 /* -------------------------------------------------------------------------- */
 /*  Création et migration                                                      */
@@ -36,7 +37,7 @@ function freshMap(seed) {
   const N = GAME.mapSize;
   const c = mapCenter();
   const explored = new Array(N * N).fill(0);
-  for (let y = c - 2; y <= c + 2; y++) for (let x = c - 2; x <= c + 2; x++) explored[idx(x, y)] = 1;
+  for (let y = c - 3; y <= c + 3; y++) for (let x = c - 3; x <= c + 3; x++) explored[idx(x, y)] = 1;
   return { seed, explored, known: [], tiles: {} };
 }
 
@@ -196,6 +197,8 @@ export function update(state, now, ctx, playerId) {
   advance(state, (now - t) / 1000, ctx, now);
 
   tickResearch(state, now, ctx);
+  ensureOnboarding(state, now);
+  tickLogin(state, now);
   tavernView(state, now); // renouvelle les aventuriers de la taverne (avant la sauvegarde)
   respawnCamps(state, now);
   tickWarbands(state, now, ctx);
@@ -476,6 +479,7 @@ export function victory(state, ctx, { loot, xp, title, message, report, result, 
   ctx.report('battle', report, { ...result, perspective: 'attacker', location: { x, y } });
 }
 export function defeat(state, ctx, { title, message, report, result, x, y }) {
+  rememberDefeat(state, result.totalLosses || result.attacker?.losses, Date.now());
   addHeroXp(state, Math.round((result.xp || 20) * 0.3), ctx);
   ctx.notify('danger', `💀 ${title}`, message + (result.heroFell ? ' Votre héros est blessé (3 min de repos).' : ''));
   ctx.report('battle', report, { ...result, perspective: 'attacker', location: { x, y } });

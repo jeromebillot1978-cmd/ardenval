@@ -123,7 +123,9 @@ export function buildingCost(id, level) {
 export function buildingTime(id, level, state = null, now = Date.now()) {
   const b = BUILDINGS[id];
   const mult = state ? Math.max(0.3, 1 + bonuses(state, now).buildTime) : 1;
-  return Math.max(3, Math.round(b.baseTime * Math.pow(b.timeFactor, level - 1) * mult));
+  const t = Math.max(3, Math.round(b.baseTime * Math.pow(b.timeFactor, level - 1) * mult));
+  // Début de partie rapide : les 3 premiers niveaux se construisent en quelques secondes.
+  return level <= 3 ? Math.min(t, 2 + 3 * level) : t;
 }
 export function buildingRate(id, level) {
   const b = BUILDINGS[id];
@@ -313,7 +315,9 @@ export function researchLock(state, id) {
 
 export function exploreCost(x, y, terrain, state, now) {
   const d = distanceFromCastle(x, y);
-  const m = (TERRAINS[terrain]?.explore || 1) * Math.max(0.2, 1 + (state ? bonuses(state, now).explore : 0));
+  // Découverte rapide : les terres proches (distance ≤ 5) coûtent deux fois moins cher.
+  const near = d <= 5 ? 0.5 : 1;
+  const m = near * (TERRAINS[terrain]?.explore || 1) * Math.max(0.2, 1 + (state ? bonuses(state, now).explore : 0));
   return { wood: 0, stone: 0, food: Math.round((12 + 6 * d) * m), gold: Math.round(3 * d * m) };
 }
 

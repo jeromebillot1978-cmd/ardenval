@@ -14,6 +14,7 @@ import { heroLevelCap, tavernView, craftCost, talentResetCost } from './heroes.j
 import { warbandsView } from './warbands.js';
 import { getSecrets } from './secrets.js';
 import { citadelInfo, castleWall } from './engine.js';
+import { adsView, LOGIN_REWARDS, ONBOARDING_STEPS } from './retention.js';
 import { getWorld } from './worldgen.js';
 import { questsView } from './quests.js';
 import { riddleReward } from './riddles.js';
@@ -118,6 +119,12 @@ export function publicState(state, now) {
     feats: state.feats || [],
     pvp: { ...(state.pvp || {}), shieldFor: Math.max(0, Math.ceil(((state.pvp?.shieldUntil || 0) - now) / 1000)) },
     alliance: state.alliance || null,
+    onboarding: state.onboarding ? { step: state.onboarding.step, name: ONBOARDING_STEPS[state.onboarding.step] || null, done: !!state.onboarding.done } : null,
+    login: state.login ? { streak: state.login.streak, claimable: state.login.claimedDay !== state.login.lastDay, rewards: LOGIN_REWARDS } : null,
+    freeChestIn: Math.max(0, Math.ceil(((state.freeChestAt || 0) - now) / 1000)),
+    ads: adsView(state, now),
+    unlocks: { alliance: GAME.allianceLevel, titan: GAME.titanLevel, pvp: GAME.pvpLevel },
+    profile: state.profile || null,
     allianceBonus: state.allianceBonus || {},
     bonuses: bo, villageBonuses: state.bonuses, income: state.income,
     relics: state.relics, titles: state.titles,

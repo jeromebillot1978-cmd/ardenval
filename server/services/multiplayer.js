@@ -9,7 +9,7 @@
  *  `deliveries`, appliquée à son prochain chargement.
  * ============================================================================
  */
-import { RESOURCES, RESOURCE_INFO, RARITIES } from '../../public/shared/gameData.js';
+import { RESOURCES, RESOURCE_INFO, RARITIES, GAME } from '../../public/shared/gameData.js';
 import { canAfford } from '../../public/shared/rules.js';
 import * as repo from '../repo.js';
 import { GameError, assert } from '../utils/errors.js';
@@ -18,7 +18,7 @@ import { giveItem } from './heroes.js';
 import { territoriesBonusFor } from './conquest.js';
 
 const RANKS = { leader: 'Chef', officer: 'Officier', member: 'Membre' };
-const ALLIANCE_COST = { gold: 5000, food: 2000 };
+const ALLIANCE_COST = { gold: 1500, food: 800 };
 const intIn = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 function pay(state, cost) {
@@ -75,7 +75,7 @@ export async function createAlliance(db, playerId, state, body, now, ctx) {
   assert(name.length >= 3, 'Nom trop court (3 caractères minimum).');
   assert(tag.length >= 2, 'Blason trop court (2 à 5 lettres ou chiffres).');
   assert(!(await repo.allianceByNameOrTag(db, name, tag)), 'Ce nom ou ce blason est déjà pris.');
-  assert((state.level || 1) >= 5, 'Niveau 5 requis pour fonder une alliance.');
+  assert((state.level || 1) >= GAME.allianceLevel, `Niveau ${GAME.allianceLevel} requis pour fonder une alliance.`);
   pay(state, ALLIANCE_COST);
   const id = await repo.insertAlliance(db, { name, tag, description, leaderId: playerId, now });
   await repo.addMember(db, playerId, id, 'leader', now);

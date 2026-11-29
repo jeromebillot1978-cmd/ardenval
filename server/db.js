@@ -76,8 +76,17 @@ const TABLES = (serial) => `
     id ${serial}, player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     payload TEXT NOT NULL, reason TEXT NOT NULL, created_at BIGINT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_deliveries_player ON deliveries (player_id);
+  CREATE TABLE IF NOT EXISTS cg_links (
+    cg_user_id TEXT PRIMARY KEY, player_id INTEGER NOT NULL UNIQUE REFERENCES players(id) ON DELETE CASCADE, created_at BIGINT NOT NULL);
+  CREATE TABLE IF NOT EXISTS events (
+    id ${serial}, player_id INTEGER, kind TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_events_kind ON events (kind, created_at);
+  CREATE TABLE IF NOT EXISTS player_days (player_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (player_id, day));
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, started_at BIGINT NOT NULL, last_at BIGINT NOT NULL);
+  CREATE INDEX IF NOT EXISTS idx_sessions_start ON sessions (started_at);
 `;
-export const ALL_TABLES = ['players', 'kingdoms', 'reports', 'notifications', 'meta', 'chat', 'alliances', 'alliance_members', 'alliance_requests', 'diplomacy', 'auctions', 'deliveries'];
+export const ALL_TABLES = ['players', 'kingdoms', 'reports', 'notifications', 'meta', 'chat', 'alliances', 'alliance_members', 'alliance_requests', 'diplomacy', 'auctions', 'deliveries', 'cg_links', 'events', 'player_days', 'sessions'];
 
 /* -------------------------------------------------------------------------- */
 /*  Moteur PostgreSQL (Supabase)                                               */
@@ -118,7 +127,7 @@ async function makePostgres() {
         // Tables déjà présentes : rien à faire (évite des créations concurrentes
         // quand plusieurs instances serverless démarrent en même temps).
         // La table la plus récente (v3) sert de témoin : si elle existe, le schéma est complet.
-        const { rows } = await client.query("SELECT to_regclass('ardenval.deliveries') AS t");
+        const { rows } = await client.query("SELECT to_regclass('ardenval.sessions') AS t");
         if (rows[0].t) return;
         for (let attempt = 0; attempt < 3; attempt++) {
           try {

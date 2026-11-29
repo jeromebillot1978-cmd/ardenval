@@ -59,7 +59,7 @@ export const BUILDINGS = {
   },
   barracks: {
     name: 'Caserne', icon: '⚔️', maxLevel: 30,
-    desc: 'Entraîne les soldats : Paysans (1), Archers (2), Guerriers (3), Lanciers (4), Cavaliers (5), Paladins (12), Griffons (15). Son niveau limite l’entraînement des unités.',
+    desc: 'Entraîne les soldats : Paysans et Archers (1), Guerriers (2), Lanciers (3), Cavaliers (4), Paladins (12), Griffons (15). Son niveau limite l’entraînement des unités.',
     baseCost: { wood: 120, stone: 90, food: 50, gold: 40 }, costFactor: 1.46, baseTime: 20, timeFactor: 1.27,
   },
   market: {
@@ -152,19 +152,19 @@ export const UNITS = {
     cost: { food: 20, gold: 5 }, desc: 'Fourche et courage. Peu coûteux, utile en masse pour encaisser.',
   },
   archer: {
-    name: 'Archer', icon: '🏹', cls: 'ranged', atk: 7, def: 3, hp: 8, upkeep: 0.15, req: { barracks: 2 }, trainBy: 'barracks',
+    name: 'Archer', icon: '🏹', cls: 'ranged', atk: 7, def: 3, hp: 8, upkeep: 0.15, req: { barracks: 1 }, trainBy: 'barracks',
     cost: { wood: 30, food: 20, gold: 15 }, desc: 'Tire une volée avant la mêlée. Efficace contre l’infanterie, vulnérable à la cavalerie.',
   },
   swordsman: {
-    name: 'Guerrier', icon: '🗡️', cls: 'infantry', atk: 9, def: 8, hp: 18, upkeep: 0.2, req: { barracks: 3 }, trainBy: 'barracks',
+    name: 'Guerrier', icon: '🗡️', cls: 'infantry', atk: 9, def: 8, hp: 18, upkeep: 0.2, req: { barracks: 2 }, trainBy: 'barracks',
     cost: { wood: 10, stone: 20, food: 30, iron: 5, gold: 30 }, desc: 'Infanterie lourde à épée et bouclier. Solide face à tout.',
   },
   spearman: {
-    name: 'Lancier', icon: '🔱', cls: 'infantry', atk: 8, def: 10, hp: 20, upkeep: 0.2, req: { barracks: 4 }, trainBy: 'barracks', abilities: ['lance'],
+    name: 'Lancier', icon: '🔱', cls: 'infantry', atk: 8, def: 10, hp: 20, upkeep: 0.2, req: { barracks: 3 }, trainBy: 'barracks', abilities: ['lance'],
     cost: { wood: 30, food: 30, iron: 15, gold: 25 }, desc: 'Mur de piques : +60 % de dégâts contre la cavalerie (en plus du triangle).',
   },
   knight: {
-    name: 'Cavalier', icon: '🐎', cls: 'cavalry', atk: 18, def: 14, hp: 34, upkeep: 0.4, req: { barracks: 5 }, trainBy: 'barracks',
+    name: 'Cavalier', icon: '🐎', cls: 'cavalry', atk: 18, def: 14, hp: 34, upkeep: 0.4, req: { barracks: 4 }, trainBy: 'barracks',
     cost: { stone: 30, food: 60, iron: 25, gold: 90 }, desc: 'Charge dévastatrice au premier assaut. Écrase archers, mages et engins.',
   },
   mage: {
@@ -345,17 +345,23 @@ export const GAME = {
   maxOfflineSeconds: 8 * 3600, // production hors-ligne plafonnée à 8 h
   eventMeanSeconds: 210,       // un événement aléatoire toutes les ~3,5 min
   raidWarningSeconds: 120,     // délai entre l'alerte et l'arrivée d'un raid
-  raidGraceSeconds: 600,       // pas de raid pendant les 10 premières minutes
+  raidGraceSeconds: 1800,      // pas de raid pendant les 30 premières minutes
   villagerGrowthSeconds: 30,   // +1 habitant toutes les 30 s si nourriture positive
   villagerCost: { food: 15, gold: 0 },
   resourceRespawnSeconds: 600, // un gisement se régénère en 10 min
-  startResources: { wood: 300, stone: 200, food: 300, iron: 0, gold: 150, crystal: 0 },
-  startBuildings: { townhall: 1, sawmill: 1, quarry: 0, farm: 1, barracks: 0, market: 0, wall: 0, ironmine: 0, crystalmine: 0, houses: 0, academy: 0, forge: 0, tavern: 0, magetower: 0, workshop: 0 },
+  startResources: { wood: 600, stone: 450, food: 600, iron: 50, gold: 350, crystal: 0 },
+  startBuildings: { townhall: 1, sawmill: 1, quarry: 0, farm: 1, barracks: 1, market: 0, wall: 0, ironmine: 0, crystalmine: 0, houses: 0, academy: 0, forge: 0, tavern: 0, magetower: 0, workshop: 0 },
   campRespawnSeconds: 45 * 60, // un camp détruit renaît 45 min plus tard, adapté à votre niveau
   warbandSpawnSeconds: 8 * 60, // une bande errante peut apparaître toutes les ~8 min (niv. 5+)
   warbandStepSeconds: 90,      // une bande avance d'une case toutes les 90 s
   pvpShieldSeconds: 3600,      // bouclier d'1 h après avoir été attaqué
   newPlayerShieldSeconds: 48 * 3600,
   citadelLevel: 80,
+  // Accès anticipé au multijoueur (début de partie rapide)
+  allianceLevel: 3, titanLevel: 5, pvpLevel: 6,
+  freeChestSeconds: 4 * 3600,  // coffre gratuit toutes les 4 h
+  adChestSeconds: 30 * 60,     // coffre bonus (vidéo) toutes les 30 min
+  /** Plafonds quotidiens des récompenses vidéo (publicités récompensées uniquement). */
+  adCaps: { double: 10, chest: 6, speedup: 8, revive: 5, key: 3, boost: 4 },
   startVillagers: 8,
 };

@@ -13,6 +13,7 @@ import * as repo from '../repo.js';
 import { createPlayer, hashPassword, verifyPassword, newToken, validUsername } from '../services/accounts.js';
 import { readPlayer, requireAuth } from '../middleware/auth.js';
 import { ah } from '../utils/async.js';
+import { crazyLogin } from '../services/crazygames.js';
 
 const router = Router();
 
@@ -80,6 +81,11 @@ router.post('/logout', requireAuth, ah(async (req, res) => {
   // Un invité garde son jeton : sinon son royaume deviendrait inaccessible.
   if (!req.player.is_guest) await tx((db) => repo.setToken(db, null, req.player.id));
   res.json({ ok: true });
+}));
+
+/** Connexion automatique avec le compte CrazyGames (jeton signé vérifié côté serveur). */
+router.post('/crazygames', rateLimit, ah(async (req, res) => {
+  res.json(await tx((db) => crazyLogin(db, { token: req.body?.token, guestToken: req.body?.guestToken })));
 }));
 
 router.get('/me', requireAuth, (req, res) => res.json({ player: publicPlayer(req.player) }));

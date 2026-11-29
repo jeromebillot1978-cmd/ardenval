@@ -20,6 +20,8 @@ import { checkAchievements, checkMainQuestReady } from './quests.js';
 import { publicState } from './view.js';
 import { GameError } from '../utils/errors.js';
 import { applyDeliveries, refreshAlliance } from './multiplayer.js';
+import { markActive } from './analytics.js';
+import { ensureOnboarding } from './retention.js';
 
 /** Contexte d'exécution : collecte notifications et rapports. */
 function makeCtx() {
@@ -53,7 +55,9 @@ export async function withKingdom(playerId, action = null) {
     update(state, now, ctx, playerId);
     await applyDeliveries(db, playerId, state, ctx);
     await refreshAlliance(db, playerId, state, now);
+    await markActive(db, playerId, state, now);
     const result = action ? await action(state, ctx, now, db) : null;
+    ensureOnboarding(state, now); // valide aussitôt une étape du tutoriel accomplie par l'action
     checkMainQuestReady(state, ctx, now);
     checkAchievements(state, ctx);
     await saveState(db, playerId, state, now);

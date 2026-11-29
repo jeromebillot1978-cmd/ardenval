@@ -161,3 +161,28 @@ export const pvpCandidates = (db, playerId, minScore, maxScore, limit = 30) => d
   FROM kingdoms k JOIN players p ON p.id = k.player_id
   LEFT JOIN alliance_members m ON m.player_id = k.player_id LEFT JOIN alliances a ON a.id = m.alliance_id
   WHERE k.player_id <> $1 AND k.score BETWEEN $2 AND $3 ORDER BY k.score DESC LIMIT $4`, [playerId, minScore, maxScore, limit]);
+
+/* ======================= CrazyGames, analytics, rétention ======================= */
+export const cgLinkOf = (db, cgUserId) => db.get('SELECT player_id FROM cg_links WHERE cg_user_id = $1', [cgUserId]);
+export const cgLinkOfPlayer = (db, playerId) => db.get('SELECT cg_user_id FROM cg_links WHERE player_id = $1', [playerId]);
+export const insertCgLink = (db, cgUserId, playerId, now) =>
+  db.run('INSERT INTO cg_links (cg_user_id, player_id, created_at) VALUES ($1, $2, $3)', [cgUserId, playerId, now]);
+export const renamePlayer = (db, id, username) => db.run('UPDATE players SET username = $1, is_guest = 0 WHERE id = $2', [username, id]);
+
+export const insertEvent = (db, playerId, kind, value, now) =>
+  db.run('INSERT INTO events (player_id, kind, value, created_at) VALUES ($1, $2, $3, $4)', [playerId, kind, String(value ?? ''), now]);
+export const markDay = (db, playerId, day) =>
+  db.run('INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING', [playerId, day]);
+export async function upsertSession(db, id, playerId, now) {
+  const row = await db.get('SELECT player_id FROM sessions WHERE id = $1', [id]);
+  if (!row) await db.run('INSERT INTO sessions (id, player_id, started_at, last_at) VALUES ($1, $2, $3, $3)', [id, playerId, now]);
+  else if (row.player_id === playerId) await db.run('UPDATE sessions SET last_at = $1 WHERE id = $2', [now, id]);
+}
+
+/* Statistiques (tableau de bord administrateur) */
+export const statPlayers = (db, since) => db.all('SELECT id, created_at, is_guest FROM players WHERE is_bot = 0 AND created_at >= $1', [since]);
+export const statCountPlayers = async (db) => Number((await db.get('SELECT COUNT(*) AS n FROM players WHERE is_bot = 0')).n);
+export const statDays = (db, fromDay) => db.all('SELECT player_id, day FROM player_days WHERE day >= $1', [fromDay]);
+export const statSessions = (db, since) => db.all('SELECT player_id, started_at, last_at FROM sessions WHERE started_at >= $1', [since]);
+export const statEvents = (db, since) => db.all('SELECT kind, value, COUNT(*) AS n FROM events WHERE created_at >= $1 GROUP BY kind, value', [since]);
+export const statKingdoms = (db) => db.all('SELECT k.state FROM kingdoms k JOIN players p ON p.id = k.player_id WHERE p.is_bot = 0 ORDER BY k.updated_at DESC LIMIT 2000');

@@ -26,12 +26,23 @@ app.set('trust proxy', 1);
 
 // En-têtes de sécurité de base (sans dépendance externe).
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin' });
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "frame-ancestors 'self' https://*.crazygames.com https://*.crazygames.fr https://*.1001juegos.com" });
   next();
 });
 
 // Fichiers statiques (sur Vercel, ils sont servis directement par le CDN).
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '1h' : 0 }));
+
+/*
+ * CORS : la version CrazyGames du jeu est hébergée sur leurs serveurs et
+ * appelle cette API. L'authentification se fait par jeton (en-tête
+ * Authorization), sans cookie : autoriser toutes les origines est sans risque.
+ */
+app.use('/api', (req, res, next) => {
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
 
 app.use(express.json({ limit: '20kb' }));
 

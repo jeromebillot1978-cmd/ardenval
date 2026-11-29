@@ -13,6 +13,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { withKingdom } from '../services/kingdomStore.js';
 import { evolveBots } from '../seed.js';
 import { ah } from '../utils/async.js';
+import { track, adminStats, ADMINS } from '../services/analytics.js';
+import { GameError } from '../utils/errors.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -61,6 +63,29 @@ router.get('/notifications', ah(async (req, res) => {
 router.post('/notifications/read', ah(async (req, res) => {
   await tx((db) => repo.markRead(db, req.player.id));
   res.json({ ok: true });
+}));
+
+/**
+ * Analytics envoyées par le navigateur : durée de session et événements publicitaires.
+ * Liste blanche stricte de types, valeurs courtes.
+ */
+const CLIENT_EVENTS = new Set(['ad_request', 'ad_error', 'tutorial_view', 'platform']);
+router.post('/track', ah(async (req, res) => {
+  const now = Date.now();
+  const kind = String(req.body?.kind || '');
+  const value = String(req.body?.value ?? '').slice(0, 40);
+  const session = String(req.body?.session || '').replace(/[^a-z0-9]/gi, '').slice(0, 32);
+  await tx(async (db) => {
+    if (session.length >= 8) await repo.upsertSession(db, session, req.player.id, now);
+    if (CLIENT_EVENTS.has(kind)) await track(db, req.player.id, kind, value, now);
+  });
+  res.json({ ok: true });
+}));
+
+/** Tableau de bord des statistiques (administrateurs uniquement). */
+router.get('/admin/stats', ah(async (req, res) => {
+  if (!ADMINS.includes(String(req.player.username).toLowerCase())) throw new GameError('Réservé à l’administrateur.', 403);
+  res.json(await tx((db) => adminStats(db)));
 }));
 
 export default router;

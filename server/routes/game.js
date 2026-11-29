@@ -9,6 +9,8 @@ import * as engine from '../services/engine.js';
 import { claimQuest } from '../services/quests.js';
 import * as heroes from '../services/heroes.js';
 import { startResearch, cancelResearch } from '../services/research.js';
+import * as retention from '../services/retention.js';
+import { track } from '../services/analytics.js';
 import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
@@ -74,7 +76,31 @@ router.post('/explore', act((s, b, ctx, now) => engine.explore(s, Number(b.x), N
 router.post('/map-action', act((s, b, ctx, now) => engine.mapAction(s, Number(b.x), Number(b.y), String(b.action), b.payload || {}, now, ctx)));
 
 // Quêtes
-router.post('/claim', act((s, b, ctx, now) => claimQuest(s, String(b.kind), String(b.id), ctx, now)));
+router.post('/claim', act((s, b, ctx, now) => {
+  const reward = claimQuest(s, String(b.kind), String(b.id), ctx, now);
+  retention.rememberClaim(s, String(b.id), reward, now);
+  return reward;
+}));
+
+// Premières minutes, cadeaux et coffres
+router.post('/onboarding', act(async (s, b, ctx, now, req, db) => {
+  const before = s.onboarding?.step;
+  const out = retention.onboardingAction(s, b, now, ctx);
+  const ob = s.onboarding;
+  if (ob.step !== before) await track(db, req.player.id, 'tutorial_step', retention.ONBOARDING_STEPS[before], now);
+  if (b.action === 'skip') await track(db, req.player.id, 'tutorial_skip', ob.skipped, now);
+  else if (ob.done && before !== ob.step) await track(db, req.player.id, 'tutorial_done', ob.times.chest, now);
+  return out;
+}));
+router.post('/daily-gift', act((s, b, ctx, now) => retention.claimLogin(s, now, ctx)));
+router.post('/chest', act((s, b, ctx, now) => retention.claimFreeChest(s, now, ctx)));
+
+// Récompenses vidéo (publicités récompensées CrazyGames)
+router.post('/ad-reward', act(async (s, b, ctx, now, req, db) => {
+  const out = retention.adReward(s, b, now, ctx);
+  await track(db, req.player.id, 'ad_reward', String(b.kind), now);
+  return out;
+}));
 
 // Divers
 router.post('/tutorial-done', act((s) => { s.tutorialDone = true; }));

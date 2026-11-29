@@ -154,7 +154,7 @@ export async function titanView(db, playerId, state, now) {
 }
 
 export async function attackTitan(db, playerId, state, body, now, ctx) {
-  assert((state.level || 1) >= 10, 'Niveau 10 requis pour affronter un titan.');
+  assert((state.level || 1) >= GAME.titanLevel, `Niveau ${GAME.titanLevel} requis pour affronter un titan.`);
   assert((state.worldBossAt || 0) + BOSS_COOLDOWN <= now, `Vos troupes récupèrent : ${formatDuration(((state.worldBossAt || 0) + BOSS_COOLDOWN - now) / 1000)}.`);
   const b = await readTitan(db, now, true);
   assert(!b.killedAt, 'Le titan est tombé : le prochain apparaîtra bientôt.');
@@ -220,7 +220,7 @@ export async function pvpTargets(db, playerId, state) {
 export async function attackPlayer(db, playerId, state, body, now, ctx) {
   const targetId = Number(body.targetId);
   assert(Number.isInteger(targetId) && targetId !== playerId, 'Cible invalide.');
-  assert((state.level || 1) >= 8, 'Niveau 8 requis pour attaquer un autre royaume.');
+  assert((state.level || 1) >= GAME.pvpLevel, `Niveau ${GAME.pvpLevel} requis pour attaquer un autre royaume.`);
   const myM = await repo.membershipOf(db, playerId);
   const theirM = await repo.membershipOf(db, targetId);
   let relation = 'neutral';
