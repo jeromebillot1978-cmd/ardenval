@@ -512,3 +512,18 @@ html.lite .res-bar i, html.lite .xp i { transition: none !important; }
 /* Pas de « tirer pour rafraîchir » ni de rebond qui ferait défiler la page parente */
 html, body { overscroll-behavior: none; }
 .action-canvas:focus { outline: none; }
+/* Fenêtres en petite hauteur : illustration réduite, choix visibles sans défiler */
+@media (max-height: 760px) {
+  .parchment { padding: .7rem .9rem .8rem; }
+  .parchment .pm-art { height: 84px; margin: .1rem 0 .35rem; }
+  .parchment .pm-scene { height: 100%; width: 100%; }
+  .pm-title { font-size: 1.15rem; margin: .3rem 0 .15rem; }
+  .pm-text { font-size: .86rem; line-height: 1.35; margin: .1rem .2rem .5rem; }
+  .pm-choices { gap: .35rem; }
+  .pm-choice { padding: .4rem .65rem; min-height: 44px; gap: .1rem; }
+  .pm-choice b { font-size: .92rem; }
+  .pm-tabs { margin-bottom: .2rem; } .pm-tab { width: 34px; height: 34px; font-size: 1rem; }
+  .pm-foot { margin-top: .4rem; }
+  .map-event .ev-icon { font-size: 2.4rem; }
+  .ev-choice { min-height: 46px; padding: .45rem .7rem; }
+}
