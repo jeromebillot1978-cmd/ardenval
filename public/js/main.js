@@ -713,7 +713,16 @@ function openMoreMenu() {
 boot();
 
 /* Pause CrazyGames : onglet caché = pas de jeu en cours. */
-document.addEventListener('visibilitychange', () => { if (document.hidden) platform.gameplayStop(); else if (store.game) platform.gameplayStart(); });
+document.addEventListener('visibilitychange', () => {
+  // Onglet caché : arrêt du son, de la boucle de jeu et signal « gameplayStop » à CrazyGames.
+  sound.suspend(document.hidden);
+  actionAudio.suspend(document.hidden);
+  if (document.hidden) platform.gameplayStop(); else if (store.game) platform.gameplayStart();
+});
+// Focus clavier : un clic dans le jeu (iframe CrazyGames) lui donne le clavier.
+addEventListener('pointerdown', () => { try { if (!document.hasFocus()) window.focus(); } catch { /* ignoré */ } }, { passive: true });
+// Rotation de l'écran : on redessine tout une fois la nouvelle taille connue.
+addEventListener('orientationchange', () => setTimeout(() => dispatchEvent(new Event('resize')), 250));
 void SESSION;
 
 /* Son : démarre au premier geste (règle des navigateurs) et suit la météo du royaume. */

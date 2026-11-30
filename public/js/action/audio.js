@@ -2,14 +2,20 @@
  * Sons du mode action, synthétisés avec la Web Audio API (aucun fichier).
  * Effets courts + une boucle musicale gothique originale (orgue en mineur).
  */
+import { sound } from '../audio/ambient.js';
+
 let ac = null;
 let master = null;
+// Muet si le joueur a coupé le son du mode action, le son du jeu, ou si CrazyGames l'exige (muteAudio, pub).
+const gainNow = () => (audio.muted || sound.isMuted() ? 0 : 0.35);
 let musicTimer = null;
 const KEY = 'ardenval_mute';
 
 export const audio = {
   get muted() { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } },
-  set muted(v) { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* ignoré */ } if (master) master.gain.value = v ? 0 : 0.35; },
+  set muted(v) { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* ignoré */ } if (master) master.gain.value = gainNow(); },
+  /** Onglet caché : suspend le son du mode action. */
+  suspend(on) { if (!ac) return; try { if (on && ac.state === 'running') ac.suspend(); else if (!on && ac.state === 'suspended') ac.resume(); } catch { /* ignoré */ } },
 };
 
 function ctx() {
@@ -18,10 +24,10 @@ function ctx() {
     if (!AC) return null;
     ac = new AC();
     master = ac.createGain();
-    master.gain.value = audio.muted ? 0 : 0.35;
     master.connect(ac.destination);
   }
-  if (ac.state === 'suspended') ac.resume();
+  master.gain.value = gainNow();
+  if (ac.state === 'suspended' && !document.hidden) ac.resume();
   return ac;
 }
 

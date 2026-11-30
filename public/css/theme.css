@@ -509,3 +509,6 @@ html.lite .parchment .pm-scene .fog1, html.lite .parchment .pm-scene .fog2 { ani
 html.lite #mist .mist-layer, html.lite .reward-tile, html.lite .reward-tile.pulse, html.lite .coach-icon, html.lite .nav .dot,
 html.lite .hud-chip.ev, html.lite .decree-btn, html.lite .map-event .ev-icon { animation: none !important; }
 html.lite .res-bar i, html.lite .xp i { transition: none !important; }
+/* Pas de « tirer pour rafraîchir » ni de rebond qui ferait défiler la page parente */
+html, body { overscroll-behavior: none; }
+.action-canvas:focus { outline: none; }

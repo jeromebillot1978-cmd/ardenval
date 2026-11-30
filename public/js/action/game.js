@@ -647,6 +647,7 @@ export function createGame(canvas, run, onEnd) {
     start() { running = true; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); stopMusic(); },
     togglePause() { if (!S.over) S.paused = !S.paused; return S.paused; },
+    isPaused() { return S.paused || !!S.over; },
     retreat() { if (!S.ended) { S.over = 'lose'; emitEnd({ won: false, retreat: true }); } },
     get state() { return { hero, S, level, enemies } },
   };

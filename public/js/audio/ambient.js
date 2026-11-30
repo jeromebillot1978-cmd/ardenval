@@ -279,3 +279,9 @@ sound.setMuted = (on) => {
 /** Accès au contexte audio partagé (bruitages). Null tant que le joueur n'a pas touché l'écran. */
 sound.audio = () => (ac ? { ac, bus: sfxBus } : null);
 sound.isMuted = () => prefs.muted || ducked;
+/** Onglet caché / jeu en arrière-plan : on suspend tout le moteur audio (aucun son ni calcul). */
+sound.suspend = (on) => {
+  if (!ac) return;
+  try { if (on && ac.state === 'running') ac.suspend(); else if (!on && ac.state === 'suspended') ac.resume(); } catch { /* ignoré */ }
+  if (on && 'speechSynthesis' in window) speechSynthesis.cancel();
+};

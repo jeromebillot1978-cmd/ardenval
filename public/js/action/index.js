@@ -68,8 +68,14 @@ export function startActionRun(run, onFinish) {
   const up = (e) => { const k = KEYS[e.code]; if (k) { game.input[k] = false; e.preventDefault(); } };
   addEventListener('keydown', down);
   addEventListener('keyup', up);
-  const blur = () => { for (const k of ['left', 'right', 'jump', 'attack', 'sub']) game.input[k] = false; };
+  // Perte du focus (clic hors de la fenêtre CrazyGames) ou onglet caché : touches relâchées et pause.
+  const pauseNow = () => { if (!game.isPaused?.()) game.togglePause(); };
+  const blur = () => { for (const k of ['left', 'right', 'jump', 'attack', 'sub']) game.input[k] = false; pauseNow(); };
+  const vis = () => { if (document.hidden) blur(); };
   addEventListener('blur', blur);
+  document.addEventListener('visibilitychange', vis);
+  // Le canvas prend le focus clavier dès l'ouverture (indispensable dans une iframe).
+  const cvs = root.querySelector('canvas'); cvs.tabIndex = 0; setTimeout(() => { try { window.focus(); cvs.focus({ preventScroll: true }); } catch { /* ignoré */ } }, 50);
 
   // Commandes tactiles (plusieurs doigts à la fois)
   root.querySelectorAll('[data-k]').forEach((b) => {
@@ -91,6 +97,7 @@ export function startActionRun(run, onFinish) {
     removeEventListener('keydown', down);
     removeEventListener('keyup', up);
     removeEventListener('blur', blur);
+    document.removeEventListener('visibilitychange', vis);
     root.remove();
     document.body.classList.remove('action-open');
   }
