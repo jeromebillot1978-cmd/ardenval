@@ -76,7 +76,7 @@ async function onClick(e) {
     switch (name) {
       case 'gift': {
         const out = await api.ctx.act('/game/onboarding', { action: 'claim' });
-        if (out) { platform.happytime(); rewardReveal('🎁 Cadeau de bienvenue', out.result.reward); }
+        if (out) { platform.happytime(); rewardReveal('🎁 Cadeau de bienvenue', out.result.reward, null, '', { chest: true }); }
         break;
       }
       case 'build': {
@@ -105,7 +105,7 @@ async function onClick(e) {
         if (out) {
           platform.happytime();
           rewardReveal('🧰 Coffre du débutant', out.result.reward, out.result.item,
-            '<p class="muted">Vous savez construire, recruter, combattre et répondre aux énigmes. Explorez la carte, rejoignez une alliance et revenez chaque jour pour votre cadeau !</p>');
+            '<p class="muted">Vous savez construire, recruter, combattre et répondre aux énigmes. Explorez la carte, rejoignez une alliance et revenez chaque jour pour votre cadeau !</p>', { chest: true });
           hide();
         }
         break;

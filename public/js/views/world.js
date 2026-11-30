@@ -8,6 +8,7 @@ import { formatDuration } from '/shared/rules.js';
 import { armyPicker } from '../armyPicker.js';
 import { showBattle } from './map.js';
 import { adButton } from '../rewards.js';
+import { creatureSVG } from '../art/index.js';
 
 let data = null;
 const bonusText = (b) => Object.entries(b).map(([k, v]) => {
@@ -28,7 +29,7 @@ export function render(g) {
   const territories = data.territories;
   return `${head}
     <section class="panel titan ${t.dead ? 'dead' : ''}">
-      <div class="row"><div class="titan-icon">${t.icon}</div><div style="flex:1">
+      <div class="row"><div class="titan-icon">${creatureSVG(`titan:${t.id}`, 84) || t.icon}</div><div style="flex:1">
         <h3 style="margin:0">Titan : ${esc(t.name)} <span class="lvl">· niveau ${t.level}</span></h3>
         <div class="titan-hp"><i style="width:${(t.hp / t.maxHp) * 100}%"></i><span>${fmt(t.hp)} / ${fmt(t.maxHp)} PV</span></div>
         <div class="muted" style="font-size:.88rem">Capacités : ${t.abilities.join(', ')} · Vos dégâts : <b>${fmt(t.myDamage)}</b>. Chaque assaut rapporte or et cristal ; à sa mort, tous les participants sont récompensés selon leurs dégâts, et le meilleur reçoit un <b>artefact</b>.</div>
@@ -64,7 +65,7 @@ export function render(g) {
 
     <section class="panel citadel ${c.unlocked ? '' : 'locked'}" style="margin-top:1rem">
       <h3>🌫️ Citadelle des Brumes <span class="lvl">· boss de fin de jeu, niveau ${c.level}</span></h3>
-      <p class="muted">Trois phases : ${c.phases.join(' → ')}. Le <b>${c.sovereign.icon} ${esc(c.sovereign.name)}</b> (${fmt(c.sovereign.hp)} PV, souffle, terreur, régénération, invocations, drain) garde les derniers artefacts. Un assaut par semaine. Puissance estimée : <b class="bad">${fmt(c.power)}</b>.</p>
+      <p class="muted">Trois phases : ${c.phases.join(' → ')}. Le <b>${creatureSVG('boss:sovereign', 34, 'title-ico')} ${esc(c.sovereign.name)}</b> (${fmt(c.sovereign.hp)} PV, souffle, terreur, régénération, invocations, drain) garde les derniers artefacts. Un assaut par semaine. Puissance estimée : <b class="bad">${fmt(c.power)}</b>.</p>
       ${!c.unlocked ? `<p class="bad">🔒 Apparaît au niveau 80 (vous êtes niveau ${g.level}).</p>`
     : c.readyIn ? `<button class="btn" disabled>Les brumes se reforment : ${formatDuration(c.readyIn)}</button>`
       : '<button class="btn btn-danger" data-action="citadel">🌫️ Assiéger la Citadelle</button>'}

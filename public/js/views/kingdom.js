@@ -5,6 +5,7 @@ import { BUILDINGS, BUILDING_ORDER, UNITS, GAME, RESOURCE_INFO } from '/shared/g
 import { buildingCost, buildingTime, buildingRate, formatDuration, maxAllowedLevel, buildingUnlocked } from '/shared/rules.js';
 import { esc, fmt, costHTML, need, timerBar, rate, dec } from '../ui.js';
 import { rewardsStrip, adButton } from '../rewards.js';
+import { buildingIcon, resIcon } from '../art/index.js';
 import { mountIso, updateIso, isoEnv, WEATHER_LABEL, SEASON_LABEL } from '../iso/kingdom.js';
 
 /** Texte décrivant l'effet du niveau actuel → niveau suivant. */
@@ -13,7 +14,7 @@ function effectText(id, lvl, g) {
   const b = BUILDINGS[id];
   if (b.produces) {
     const r = RESOURCE_INFO[b.produces];
-    return `${r.icon} ${dec(buildingRate(id, lvl))}/min → <b>${dec(buildingRate(id, next))}/min</b>`;
+    return `${resIcon(b.produces, 20)} ${dec(buildingRate(id, lvl))}/min → <b>${dec(buildingRate(id, next))}/min</b>`;
   }
   switch (id) {
     case 'townhall': {
@@ -79,7 +80,7 @@ function buildingCard(id, g, res) {
   return `
     <article class="card ${lvl === 0 && !job ? 'locked' : ''}" data-building="${id}">
       <div class="card-head">
-        <div class="medallion">${b.icon}</div>
+        ${buildingIcon(id, 58)}
         <div><div class="card-title">${b.name}</div><div class="lvl">${lvl ? `Niveau ${lvl} / ${b.maxLevel}` : 'Non construit'}</div></div>
       </div>
       <p class="card-desc">${b.desc}</p>

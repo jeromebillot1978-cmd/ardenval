@@ -3,6 +3,8 @@
  * coûts, notifications éphémères (toasts) et fenêtre modale.
  */
 import { RESOURCES, RESOURCE_INFO } from '/shared/gameData.js';
+import { iconSVG } from './art/icons.js';
+const ri = (r, size = 18) => iconSVG('resource', r, size);
 
 /** Échappe une chaîne pour l'insérer sans risque dans du HTML. */
 export function esc(s) {
@@ -31,12 +33,12 @@ export const rate = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')
 export function costHTML(cost, resources) {
   return `<div class="costs">${RESOURCES.filter((r) => cost[r] > 0).map((r) => `
     <span class="cost ${resources[r] < cost[r] ? 'missing' : ''}" data-res="${r}" data-amt="${cost[r]}" title="${RESOURCE_INFO[r].name}">
-      ${RESOURCE_INFO[r].icon} ${short(cost[r])}</span>`).join('')}</div>`;
+      ${ri(r)} ${short(cost[r])}</span>`).join('')}</div>`;
 }
 
 /** Récompense en texte avec icônes. */
 export function rewardHTML(reward) {
-  return RESOURCES.filter((r) => reward[r]).map((r) => `<span class="pill">${RESOURCE_INFO[r].icon} ${short(reward[r])}</span>`).join(' ');
+  return RESOURCES.filter((r) => reward[r]).map((r) => `<span class="pill">${ri(r)} ${short(reward[r])}</span>`).join(' ');
 }
 
 /** Attribut data-need (JSON) pour activer un bouton dès que le coût est payable. */

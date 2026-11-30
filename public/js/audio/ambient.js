@@ -15,12 +15,15 @@
  */
 const PREF_KEY = 'ardenval_sound';
 const prefs = (() => {
-  try { return { music: true, ambience: true, voices: true, volume: 0.5, ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; }
-  catch { return { music: true, ambience: true, voices: true, volume: 0.5 }; }
+  try { return { music: true, ambience: true, voices: true, sfx: true, muted: false, volume: 0.5, ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; }
+  catch { return { music: true, ambience: true, voices: true, sfx: true, muted: false, volume: 0.5 }; }
 })();
 const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* ignoré */ } };
 
-let ac = null, master, musicBus, ambBus, started = false;
+let ac = null, master, musicBus, ambBus, sfxBus, started = false;
+let ducked = false;
+/** Volume effectif : 0 si le joueur a coupé le son ou pendant une publicité. */
+const outGain = () => (prefs.muted || ducked ? 0 : prefs.volume);
 let mode = 'kingdom', weather = 'clear', isNight = false;
 let nextNote = 0, step = 0, timer = null, rainNode = null, windNode = null;
 
@@ -29,11 +32,12 @@ function init() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ac = new AC();
-  master = ac.createGain(); master.gain.value = prefs.volume;
+  master = ac.createGain(); master.gain.value = outGain();
   const comp = ac.createDynamicsCompressor();
   master.connect(comp).connect(ac.destination);
   musicBus = ac.createGain(); musicBus.gain.value = prefs.music ? 0.32 : 0; musicBus.connect(master);
   ambBus = ac.createGain(); ambBus.gain.value = prefs.ambience ? 0.35 : 0; ambBus.connect(master);
+  sfxBus = ac.createGain(); sfxBus.gain.value = prefs.sfx ? 0.8 : 0; sfxBus.connect(master);
   // Réverbération simple (écho filtré) pour la musique
   const delay = ac.createDelay(); delay.delayTime.value = 0.28;
   const fb = ac.createGain(); fb.gain.value = 0.28;
@@ -186,7 +190,7 @@ const LINES = {
 };
 let lastVoice = 0;
 export function say(kind) {
-  if (ducked || !prefs.voices || !('speechSynthesis' in window)) return;
+  if (ducked || prefs.muted || !prefs.voices || !('speechSynthesis' in window)) return;
   const now = Date.now();
   if (now - lastVoice < 2500) return;
   lastVoice = now;
@@ -239,7 +243,8 @@ export const sound = {
   set(key, value) {
     prefs[key] = value; savePrefs();
     if (!ac) return;
-    master.gain.value = prefs.volume;
+    master.gain.value = outGain();
+    sfxBus.gain.value = prefs.sfx ? 0.8 : 0;
     musicBus.gain.value = prefs.music ? 0.32 : 0;
     ambBus.gain.value = prefs.ambience ? 0.35 : 0;
     updateWeatherLoops();
@@ -248,9 +253,17 @@ export const sound = {
 void timer;
 
 /** Coupe temporairement tout le son (publicité, réglage « muteAudio » de CrazyGames). */
-let ducked = false;
 sound.duck = (on) => {
   ducked = on;
-  if (ac) master.gain.value = on ? 0 : prefs.volume;
+  if (ac) master.gain.value = outGain();
   if (on && 'speechSynthesis' in window) speechSynthesis.cancel();
 };
+/** Bouton muet de l'en-tête : coupe TOUT (musique, ambiance, voix, bruitages) et mémorise le choix. */
+sound.setMuted = (on) => {
+  prefs.muted = !!on; savePrefs();
+  if (ac) master.gain.value = outGain();
+  if (on && 'speechSynthesis' in window) speechSynthesis.cancel();
+};
+/** Accès au contexte audio partagé (bruitages). Null tant que le joueur n'a pas touché l'écran. */
+sound.audio = () => (ac ? { ac, bus: sfxBus } : null);
+sound.isMuted = () => prefs.muted || ducked;

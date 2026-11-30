@@ -9,7 +9,8 @@
  *  - Suivi en direct par interrogation régulière (/api/poll, compatible Vercel)
  * ============================================================================
  */
-import { RESOURCES, RESOURCE_INFO, ENEMIES } from '/shared/gameData.js';
+import { RESOURCES, RESOURCE_INFO, ENEMIES, BUILDINGS } from '/shared/gameData.js';
+const BUILDING_NAMES = () => Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.name]));
 import { formatDuration, canAfford } from '/shared/rules.js';
 import { auth, get, post } from './api.js';
 import { store } from './store.js';
@@ -22,6 +23,11 @@ import { watchAd, dailyModal, rewardReveal, trackClient, adButton, SESSION } fro
 import { initOnboarding, updateOnboarding } from './onboarding.js';
 import * as stats from './views/stats.js';
 import { showBattle } from './views/map.js';
+import { mountMist } from './art/mist.js';
+import { sfx } from './audio/sfx.js';
+import { burstAt, pulse } from './fx.js';
+import { audio as actionAudio } from './action/audio.js';
+import { resIcon, iconSVG } from './art/index.js';
 import * as kingdom from './views/kingdom.js';
 import * as adventure from './views/adventure.js';
 import * as army from './views/army.js';
@@ -85,12 +91,15 @@ const ctx = {
       const out = await post(path, body);
       store.setGame(out.state);
       if (successMsg) toast('success', successMsg);
-      if (path === '/game/recruit') say('recruit');
+      if (path === '/game/recruit') { say('recruit'); sfx('sword'); burstAt(document.querySelector(`[data-unit="${body.unit}"]`), 'spark', 12); }
+      if (path === '/game/build') { sfx('build'); const card = document.querySelector(`[data-building="${body.building}"]`); burstAt(card, 'dust', 18); pulse(card); }
+      if (path === '/game/research') { sfx('magic'); burstAt(document.querySelector(`[data-action="research"][data-id="${body.id}"]`)?.closest('.card'), 'magic', 16); }
+      if (path === '/game/upgrade-unit') { sfx('build'); burstAt(document.querySelector(`[data-unit="${body.unit}"]`), 'spark', 14); }
+      if (path === '/game/explore') sfx('wood');
       if (path === '/game/claim' && out.result) {
         platform.happytime();
         rewardReveal('📜 Récompense de quête', out.result, null, adButton(out.state, 'double', 'Doubler la récompense'));
       }
-      if (out.result?.battle) sound.battle(out.result.battle.winner === 'attacker');
       if (showMessage && out.result?.message) toast('success', 'Carte', out.result.message);
       if (out.result?.battle) reports.invalidate();
       setTimeout(() => poll(), 150); // affiche tout de suite les notifications liées à l'action
@@ -264,7 +273,7 @@ function renderBanners(g) {
 function buildResbar() {
   $('#resbar').innerHTML = RESOURCES.map((r) => `
     <div class="res" title="${RESOURCE_INFO[r].name}">
-      <span class="res-icon">${RESOURCE_INFO[r].icon}</span>
+      <span class="res-icon">${resIcon(r, 30)}</span>
       <div class="res-main" style="flex:1">
         <div class="res-val" id="rv-${r}">0</div>
         <div class="res-sub" id="rs-${r}"></div>
@@ -383,7 +392,11 @@ async function poll(silent = false) {
       for (const n of out.notifications) {
         // Pendant le tutoriel, les fenêtres de récompense suffisent : seuls les dangers et succès s'affichent.
         if (!guided || n.type === 'danger' || n.type === 'achievement') toast(n.type, n.title, n.message, n.type === 'danger' ? 8000 : 4500);
-        if (/Construction terminée/.test(n.title)) say('build');
+        if (/Construction terminée/.test(n.title)) {
+          say('build'); sfx('coin');
+          const id = Object.entries(BUILDING_NAMES()).find(([, nm]) => n.message.includes(nm))?.[0];
+          if (id) { const card = document.querySelector(`[data-building="${id}"]`); burstAt(card, 'spark', 20); pulse(card); }
+        }
         else if (/^⭐ Niveau/.test(n.title)) { say('levelup'); platform.happytime(); levelUpModal(); }
         else if (n.type === 'achievement') platform.happytime();
       }
@@ -535,7 +548,7 @@ function bindGlobal() {
     if (ad && !ad.disabled) {
       closeModal();
       const out = await watchAd(ctx, ad.dataset.ad, ad.dataset.building ? { building: ad.dataset.building } : {});
-      if (out && ad.dataset.ad === 'chest') rewardReveal('🎁 Coffre bonus', out.result.reward, out.result.item);
+      if (out && ad.dataset.ad === 'chest') rewardReveal('🎁 Coffre bonus', out.result.reward, out.result.item, '', { chest: true });
       else if (out && ad.dataset.ad === 'double') rewardReveal('📺 Récompense doublée', out.result.reward);
       return;
     }
@@ -544,12 +557,37 @@ function bindGlobal() {
       if (rw.dataset.reward === 'daily') dailyModal(ctx);
       if (rw.dataset.reward === 'chest') {
         const out = await ctx.act('/game/chest', {});
-        if (out) { platform.happytime(); rewardReveal('🧰 Coffre gratuit', out.result.reward, out.result.item); }
+        if (out) { platform.happytime(); rewardReveal('🧰 Coffre gratuit', out.result.reward, out.result.item, '', { chest: true }); }
       }
     }
     const more = e.target.closest('#nav-more');
     if (more) openMoreMenu();
   });
+  // Bouton muet (exigence CrazyGames) : coupe tout, immédiatement, et s'en souvient.
+  const muteBtn = $('#btn-mute');
+  const paintMute = () => {
+    const m = !!sound.prefs.muted;
+    muteBtn.textContent = m ? '🔇' : '🔊';
+    muteBtn.classList.toggle('muted', m);
+    muteBtn.setAttribute('aria-pressed', String(m));
+    muteBtn.title = m ? 'Activer le son' : 'Couper le son';
+  };
+  muteBtn.addEventListener('click', () => {
+    sound.start();
+    const m = !sound.prefs.muted;
+    sound.setMuted(m);
+    actionAudio.muted = m;
+    paintMute();
+    if (!m) sfx('click');
+  });
+  actionAudio.muted = !!sound.prefs.muted;
+  paintMute();
+  // Petits bruits d'interface : bois pour la navigation, métal pour les boutons.
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#btn-mute')) return;
+    if (e.target.closest('.nav button, .more-item')) sfx('wood');
+    else if (e.target.closest('.btn:not(:disabled), .icon-btn, .reward-tile, .talent:not(:disabled)')) sfx('click');
+  }, { passive: true });
   $('#btn-bell').addEventListener('click', openDrawer);
   $('#drawer-close').addEventListener('click', () => { $('#drawer').hidden = true; });
   $('#btn-menu').addEventListener('click', openAccount);
@@ -591,6 +629,9 @@ async function quickGuest() {
 }
 
 async function boot() {
+  mountMist();
+  const brand = document.querySelector('.brand-icon');
+  if (brand) brand.innerHTML = iconSVG('building', 'townhall', 42);
   bindAuth();
   bindGlobal();
   await platform.init();
@@ -622,6 +663,7 @@ function levelUpModal() {
   if (L === g.unlocks.titan) unlocks.push('🐲 Les titans du monde (onglet Monde)');
   if (L === g.unlocks.pvp) unlocks.push('🏴 Les attaques entre royaumes');
   if (L === 80) unlocks.push('🌫️ La Citadelle des Brumes');
+  sfx('levelup');
   rewardReveal(`⭐ Niveau ${L} !`, {}, null, `<p>Hôtel de ville jusqu’au niveau <b>${g.maxTownhall}</b>.</p>${unlocks.length ? `<p><b>Nouveau :</b><br>${unlocks.join('<br>')}</p>` : ''}`);
 }
 

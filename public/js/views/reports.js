@@ -2,6 +2,7 @@
  * Vue « Rapports » : historique détaillé des batailles et des raids.
  * battleHTML() est réutilisé par la carte pour afficher un résultat immédiat.
  */
+import { stackArt } from '../art/index.js';
 import { RESOURCES, RESOURCE_INFO, UNITS, ENEMIES } from '/shared/gameData.js';
 import { get } from '../api.js';
 import { esc, fmt, rewardHTML } from '../ui.js';
@@ -16,7 +17,7 @@ function sideTable(title, side) {
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Unité</th><th class="num">Engagés</th><th class="num">Pertes</th><th class="num">Restants</th></tr></thead>
       <tbody>${side.units.map((u) => `
-        <tr><td>${u.icon} ${esc(u.name)}<br><small class="muted">⚔️${u.atk} 🛡️${u.def} ❤️${u.boss ? `${u.hpLeft}/${u.hp}` : u.hp}</small></td>
+        <tr><td><span class="unit-chip">${stackArt(u.id, 30, u.icon)} ${esc(u.name)}</span><br><small class="muted">⚔️${u.atk} 🛡️${u.def} ❤️${u.boss ? `${u.hpLeft}/${u.hp}` : u.hp}</small></td>
         <td class="num">${fmt(side.initial[u.id])}</td><td class="num bad">${fmt(side.losses[u.id])}</td><td class="num ok">${fmt(side.remaining[u.id])}</td></tr>`).join('')}
       </tbody></table></div>
     <p class="muted" style="margin:.4rem 0 0;font-size:.85rem">Puissance : ${fmt(side.powerBefore)} → ${fmt(side.powerAfter)}</p>

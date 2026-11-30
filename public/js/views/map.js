@@ -14,6 +14,8 @@ import { TERRAINS, POI_TYPES, RESOURCE_INFO, UNITS, UNIT_ORDER, ENEMIES, RESOURC
 import { ABILITIES } from '/shared/content/enemies.js';
 import { exploreCost, unitStats, stackPower, distanceFromCastle, formatDuration, heroStats, heroAura, mapCenter } from '/shared/rules.js';
 import { armyPicker } from '../armyPicker.js';
+import { playBattleScene } from '../battleScene.js';
+import { artImage, onArtReady, stackArt, iconSVG, creatureSVG } from '../art/index.js';
 import { adButton } from '../rewards.js';
 import { fmt, short, costHTML, need, openModal, closeModal, esc, rewardHTML } from '../ui.js';
 import { battleHTML } from './reports.js';
@@ -62,7 +64,24 @@ function sentPower(sent, withHero) {
   return Math.round(p);
 }
 const armyList = (army) => Object.entries(army || {}).filter(([, n]) => n > 0)
-  .map(([u, n]) => `<span class="pill">${ENEMIES[u]?.icon || ''} ${fmt(n)} ${ENEMIES[u]?.name || u}</span>`).join(' ');
+  .map(([u, n]) => `<span class="pill unit-chip">${stackArt(u, 26, ENEMIES[u]?.icon || '')} ${fmt(n)} ${ENEMIES[u]?.name || u}</span>`).join(' ');
+
+/** Illustration (image) d'un lieu pour le canvas, ou null si indisponible. */
+function poiImage(p) {
+  if (p.known) return artImage('poi', 'treasure');
+  if (p.t === 'resource') return artImage('resource', p.res);
+  if (p.t === 'boss') return artImage('creature', `boss:${p.boss?.id}`);
+  return artImage('poi', p.t);
+}
+/** Petit insigne d'état (lieu conquis, rasé, allié…) dessiné sur l'illustration. */
+function poiBadge(p) {
+  if (p.t === 'camp' && p.done) return '🔥';
+  if (p.t === 'village' && p.done) return p.status === 'allied' ? '🤝' : '🏳️';
+  if ((p.t === 'enemy' || p.t === 'mine') && (p.done || p.owned)) return '🏳️';
+  if (p.t === 'boss' && p.done) return '💀';
+  if (p.t === 'secret' && p.done) return '🌟';
+  return null;
+}
 
 /* ------------------------------- Dessin ---------------------------------- */
 function tileSize() { return (canvas.clientWidth / 13) * cam.zoom; }
@@ -155,11 +174,22 @@ function draw() {
     if ((p.t === 'mine' && p.owned) || (p.t === 'enemy' && p.done) || (p.t === 'village' && p.done) || (p.t === 'ally' && p.relation)) {
       c.strokeStyle = '#e3b54a'; c.lineWidth = Math.max(1.5, s * 0.06); c.strokeRect(px + 2, py + 2, s - 4, s - 4);
     }
-    c.font = `${Math.round(s * (p.t === 'castle' ? 0.78 : 0.6))}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    // Sur Android, les emoji en couleur prennent la transparence de la couleur
-    // de remplissage courante : on force une couleur opaque avant de les dessiner.
-    c.fillStyle = '#000';
-    c.fillText(POI_ICON(p), px + s / 2, py + s / 2 + s * 0.04);
+    const img = poiImage(p);
+    if (img) {
+      const k = p.t === 'castle' ? 0.98 : p.t === 'boss' ? 0.92 : 0.82;
+      c.drawImage(img, px + s * (1 - k) / 2, py + s * (1 - k) / 2, s * k, s * k);
+      const badge = poiBadge(p);
+      if (badge && s >= 18) {
+        c.font = `${Math.round(s * 0.34)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        c.fillStyle = '#000';
+        c.fillText(badge, px + s * 0.22, py + s * 0.8);
+      }
+    } else {
+      c.font = `${Math.round(s * (p.t === 'castle' ? 0.78 : 0.6))}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      // Sur Android, les emoji prennent la transparence de la couleur courante : couleur opaque forcée.
+      c.fillStyle = '#000';
+      c.fillText(POI_ICON(p), px + s / 2, py + s / 2 + s * 0.04);
+    }
     c.globalAlpha = 1;
     if (s >= 26 && p.lvl && !['castle', 'resource', 'treasure'].includes(p.t) && !p.done) {
       const bx = px + s - s * 0.2, by = py + s * 0.2, r = s * 0.17;
@@ -334,7 +364,8 @@ function panelHTML(g, res) {
   const terrainLine = `<span class="pill" style="border-color:${ter.color}">${ter.name}</span>`;
   if (!p) return `<h3>${ter.name}</h3>${coord}<p class="muted">${ter.flavor}</p>`;
   const info = POI_TYPES[p.t];
-  const head = (title) => `<h3>${POI_ICON(p)} ${title}${p.lvl && p.t !== 'castle' ? ` <span class="lvl">· niveau ${p.lvl}</span>` : ''}</h3>${coord} ${terrainLine}`;
+  const headArt = p.t === 'boss' ? creatureSVG(`boss:${p.boss?.id}`, 40, 'title-ico') : p.t === 'resource' ? iconSVG('resource', p.res, 40, 'title-ico') : iconSVG('poi', p.t, 40, 'title-ico');
+  const head = (title) => `<h3>${headArt || POI_ICON(p)} ${title}${p.lvl && p.t !== 'castle' ? ` <span class="lvl">· niveau ${p.lvl}</span>` : ''}</h3>${coord} ${terrainLine}`;
   const danger = (power) => {
     const mine = sentPower(g.army, !g.hero.woundedFor);
     const r = mine / Math.max(1, power);
@@ -461,6 +492,7 @@ export function afterRender(root, ctx) {
   draw();
   // Les polices emoji peuvent arriver après le premier dessin : on redessine.
   document.fonts?.ready.then(() => draw());
+  onArtReady(() => { if (document.getElementById('world')) requestAnimationFrame(draw); });
   setTimeout(draw, 350);
   // Animation douce des bandes errantes (pulsation et marche).
   if (!window.__mapAnim) window.__mapAnim = setInterval(() => { if (document.getElementById('world') && game?.map?.warbands?.length) draw(); }, 400);
@@ -513,7 +545,9 @@ function warbandModal(wb, ctx) {
 }
 
 /** Résultat d'une bataille dans la modale. */
-export function showBattle(battle, ctx) {
+export async function showBattle(battle, ctx) {
+  const g0 = ctx.game();
+  await playBattleScene(battle, { hero: g0?.hero });
   const g = ctx.game();
   const revive = battle.winner !== 'attacker' && g?.ads?.revivable ? adButton(g, 'revive', 'Réanimer 60 % de l’armée et soigner le héros') : '';
   openModal(`${battleHTML(battle, 'attacker')}

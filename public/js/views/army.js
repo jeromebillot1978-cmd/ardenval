@@ -4,6 +4,8 @@
 import { UNITS, UNIT_ORDER, UNIT_UPGRADE, RESOURCES, UNIT_CLASSES, HERO } from '/shared/gameData.js';
 import { unitStats, unitUpgradeCost, armyCount, unitLock } from '/shared/rules.js';
 import { BUILDINGS } from '/shared/gameData.js';
+import { unitIcon } from '../art/index.js';
+import { portraitSVG } from '../portrait.js';
 import { fmt, costHTML, need, dec, esc } from '../ui.js';
 import { formatDuration } from '/shared/rules.js';
 
@@ -30,7 +32,7 @@ function unitCard(id, g, res) {
   return `
     <article class="card ${locked ? 'locked' : ''}" data-unit="${id}">
       <div class="card-head">
-        <div class="medallion">${u.icon}</div>
+        ${unitIcon(id, 58)}
         <div style="flex:1"><div class="card-title">${u.name}${u.legendary ? ' <span class="tag-legend">Légendaire</span>' : ''}</div><div class="lvl">${UNIT_CLASSES[u.cls].icon} ${UNIT_CLASSES[u.cls].name} · entraînement niv. ${lvl}</div></div>
         <div class="owned" title="Effectif">${fmt(g.army[id] || 0)}</div>
       </div>
@@ -122,7 +124,7 @@ function heroCard(g) {
   return `
     <section class="panel hero-card" style="margin-bottom:1rem">
       <div class="card-head">
-        <div class="medallion hero-medal">${HERO.icon}</div>
+        <div class="hero-mini">${portraitSVG(h.appearance, h.cls, 56)}</div>
         <div style="flex:1">
           <div class="card-title">${esc(h.name)} <span class="lvl">· niveau ${h.level}</span></div>
           <div class="muted" style="font-size:.9rem">Aura de commandement : <b class="gold">+${Math.round(h.aura * 100)} % d’attaque</b> · compétences : ${h.skills.map((k) => `${k.icon} ${k.name}`).join(', ') || '—'}</div>

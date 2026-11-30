@@ -43,14 +43,16 @@ const res = await build({
 const mainFile = Object.keys(res.metafile.outputs).find((f) => res.metafile.outputs[f].entryPoint);
 const mainName = path.basename(mainFile);
 
-const css = await build({ entryPoints: [path.join(root, 'public/css/style.css')], bundle: true, minify: true, write: false, loader: { '.css': 'css' } });
+// style.css puis theme.css (le thème surcharge le style de base), fusionnés et minifiés.
+const cssSource = ['style.css', 'theme.css'].map((f) => fs.readFileSync(path.join(root, 'public/css', f), 'utf8')).join('\n');
+const css = await build({ stdin: { contents: cssSource, loader: 'css', resolveDir: path.join(root, 'public/css') }, bundle: true, minify: true, write: false });
 const cssText = css.outputFiles[0].text;
 const cssName = `style-${crypto.createHash('sha1').update(cssText).digest('hex').slice(0, 8)}.css`;
 fs.mkdirSync(path.join(out, 'css'));
 fs.writeFileSync(path.join(out, 'css', cssName), cssText);
 
 let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
-html = html.replace('href="/css/style.css"', `href="css/${cssName}"`)
+html = html.replace(/\s*<link rel="stylesheet" href="\/css\/theme\.css" \/>/, '').replace('href="/css/style.css"', `href="css/${cssName}"`)
   .replace(/<script type="module" src="\/js\/main\.js"><\/script>/, `<script type="module" src="js/${mainName}"></script>`)
   .replace(/<link rel="modulepreload"[^>]*>\n?/g, '');
 if (target === 'crazygames') {
