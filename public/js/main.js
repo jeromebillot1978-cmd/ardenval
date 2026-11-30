@@ -669,7 +669,9 @@ async function boot() {
   bindGlobal();
   await platform.init();
   platform.loadingStart();
+  document.documentElement.lang = platform.language();
   platform.on('mute', (m) => sound.duck(m));
+  if (platform.settings.muteAudio) sound.duck(true); // son coupé par CrazyGames dès l'arrivée
   platform.on('chat', () => applyPlatformUI());
   // Connexion à CrazyGames en cours de partie : on relie le royaume au compte.
   platform.on('auth', async (user) => { if (user && store.player && !store.player.platform) { stopGame(); await crazyAuth(); } });

@@ -12,6 +12,10 @@
  *  • user : connexion automatique au compte CrazyGames, liaison de la partie
  *    invitée, pseudo et avatar CrazyGames ; écoute des connexions en cours de jeu.
  *  • settings : muteAudio, disableChat.
+ *  • language() : langue du joueur (SDK → navigateur → anglais par défaut).
+ *  • storage : sauvegarde locale ; sur CrazyGames, module Data du SDK
+ *    (synchronisé avec le compte du joueur, prêt pour les sauvegardes cloud).
+ *  • Hors CrazyGames (site Vercel, tests) : tout fonctionne en repli, sans pub.
  * ============================================================================
  */
 const SDK = () => window.CrazyGames?.SDK;
@@ -45,6 +49,61 @@ export const platform = {
     return true;
   },
   on(evt, fn) { listeners[evt]?.push(fn); },
+
+  /** Vrai sur crazygames.com (et dans l'outil de test local du SDK). */
+  get isCrazyGames() { return this.enabled; },
+
+  /** Informations système du SDK (null hors CrazyGames). */
+  systemInfo() { try { return this.enabled ? SDK().user?.systemInfo || null : null; } catch { return null; } },
+
+  /**
+   * Langue du joueur : 'en' ou 'fr'. Ordre : choix enregistré du joueur,
+   * paramètre d'adresse ?lang=, langue du SDK, langue du navigateur ;
+   * anglais par défaut (exigence CrazyGames).
+   */
+  language() {
+    const pick = (l) => (String(l || '').toLowerCase().startsWith('fr') ? 'fr' : String(l || '').toLowerCase().startsWith('en') ? 'en' : null);
+    try { const saved = pick(localStorage.getItem('ardenval_lang')); if (saved) return saved; } catch { /* stockage indisponible */ }
+    try { const q = pick(new URLSearchParams(location.search).get('lang')); if (q) return q; } catch { /* ignoré */ }
+    const info = this.systemInfo();
+    if (info) return pick(info.locale) || 'en';
+    for (const l of navigator.languages || [navigator.language]) { const p = pick(l); if (p) return p; }
+    return 'en';
+  },
+  setLanguage(l) { try { localStorage.setItem('ardenval_lang', l === 'fr' ? 'fr' : 'en'); } catch { /* ignoré */ } },
+
+  /**
+   * Stockage clé → valeur. Sur CrazyGames : module Data du SDK (lié au compte,
+   * futures sauvegardes cloud) ; ailleurs : localStorage ; en dernier recours :
+   * mémoire. N'échoue jamais.
+   */
+  storage: {
+    mem: new Map(),
+    get(k) {
+      try { if (platform.enabled && SDK().data) { const v = SDK().data.getItem(k); if (v !== null && v !== undefined) return v; } } catch { /* repli */ }
+      try { const v = localStorage.getItem(k); if (v !== null) return v; } catch { /* repli */ }
+      return this.mem.has(k) ? this.mem.get(k) : null;
+    },
+    set(k, v) {
+      this.mem.set(k, String(v));
+      try { if (platform.enabled && SDK().data) SDK().data.setItem(k, String(v)); } catch { /* repli */ }
+      try { localStorage.setItem(k, String(v)); } catch { /* repli */ }
+    },
+    remove(k) {
+      this.mem.delete(k);
+      try { if (platform.enabled && SDK().data) SDK().data.removeItem(k); } catch { /* repli */ }
+      try { localStorage.removeItem(k); } catch { /* repli */ }
+    },
+  },
+
+  /** Bloqueur de publicité détecté (false hors CrazyGames). */
+  async hasAdblock() { try { return this.enabled ? !!(await SDK().ad.hasAdblock()) : false; } catch { return false; } },
+
+  /**
+   * Publicité de mi-partie (réservée pour plus tard : le jeu n'en affiche
+   * aucune aujourd'hui, seulement des vidéos récompensées choisies par le joueur).
+   */
+  midgame() { return Promise.resolve(false); },
 
   /**
    * Type d'appareil : 'desktop' | 'tablet' | 'mobile'. Sur CrazyGames, on
