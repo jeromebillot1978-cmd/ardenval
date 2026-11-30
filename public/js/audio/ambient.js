@@ -140,20 +140,32 @@ function bird() {
   o.connect(g).connect(ambBus); o.start(t); o.stop(t + 0.25);
 }
 function cricket() {
-  const t = ac.currentTime;
-  for (let i = 0; i < 3; i++) {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'square'; o.frequency.value = 4300;
-    g.gain.setValueAtTime(0.0001, t + i * 0.07); g.gain.exponentialRampToValueAtTime(0.012, t + i * 0.07 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + 0.05);
-    o.connect(g).connect(ambBus); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.06);
+  // Grillon doux : sinusoïde modulée (l'ancienne onde carrée à 4,3 kHz grésillait).
+  const t = ac.currentTime, f = 3600 + Math.random() * 500;
+  for (let i = 0; i < 2; i++) {
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    lfo.frequency.value = 28; lg.gain.value = 0.0025; lfo.connect(lg).connect(g.gain);
+    const s0 = t + i * 0.18;
+    g.gain.setValueAtTime(0.0001, s0); g.gain.linearRampToValueAtTime(0.0035, s0 + 0.03); g.gain.linearRampToValueAtTime(0.0001, s0 + 0.12);
+    o.connect(g).connect(ambBus); o.start(s0); lfo.start(s0); o.stop(s0 + 0.13); lfo.stop(s0 + 0.13);
   }
 }
-function loopNoise(type, freq, vol) {
-  const s = ac.createBufferSource(); s.buffer = noiseBuf(3); s.loop = true;
-  const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-  const g = ac.createGain(); g.gain.value = vol;
-  s.connect(f).connect(g).connect(ambBus); s.start();
-  return { stop: () => { try { s.stop(); } catch { /* déjà arrêté */ } } };
+/** Bruit d'ambiance en boucle (pluie, vent) : filtré en douceur, volume qui ondule lentement. */
+function loopNoise(kind, vol) {
+  const s = ac.createBufferSource(); s.buffer = noiseBuf(4); s.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'rain' ? 1400 : 600; lp.Q.value = 0.3;
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = kind === 'rain' ? 250 : 80; hp.Q.value = 0.3;
+  const g = ac.createGain(); g.gain.value = 0;
+  g.gain.linearRampToValueAtTime(vol, ac.currentTime + 2.5); // fondu d'entrée, pas de « clac »
+  const lfo = ac.createOscillator(), lg = ac.createGain();
+  lfo.frequency.value = kind === 'rain' ? 0.13 : 0.07; lg.gain.value = vol * 0.45; lfo.connect(lg).connect(g.gain);
+  if (kind === 'wind') { const fl = ac.createGain(); fl.gain.value = 220; lfo.connect(fl).connect(lp.frequency); }
+  s.connect(hp).connect(lp).connect(g).connect(ambBus); s.start(); lfo.start();
+  return { stop: () => {
+    const t = ac.currentTime;
+    try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 1.2); s.stop(t + 1.3); lfo.stop(t + 1.3); } catch { /* déjà arrêté */ }
+  } };
 }
 function thunder() {
   const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf(3);
@@ -165,16 +177,16 @@ function ambienceTick() {
   if (!ac || !prefs.ambience) return;
   const outdoor = mode === 'kingdom' || mode === 'map';
   if (outdoor && !isNight && weather !== 'rain' && weather !== 'storm' && Math.random() < 0.25) bird();
-  if (outdoor && isNight && weather === 'clear' && Math.random() < 0.5) cricket();
+  if (outdoor && isNight && weather === 'clear' && Math.random() < 0.12) cricket(); // ≈ toutes les 8 s
   if (weather === 'storm' && Math.random() < 0.04) thunder();
 }
 function updateWeatherLoops() {
   if (!ac) return;
   const wantRain = prefs.ambience && (weather === 'rain' || weather === 'storm');
   const wantWind = prefs.ambience && (weather === 'snow' || weather === 'fog' || weather === 'storm');
-  if (wantRain && !rainNode) rainNode = loopNoise('highpass', 2500, 0.08);
+  if (wantRain && !rainNode) rainNode = loopNoise('rain', 0.05);
   if (!wantRain && rainNode) { rainNode.stop(); rainNode = null; }
-  if (wantWind && !windNode) windNode = loopNoise('bandpass', 400, 0.06);
+  if (wantWind && !windNode) windNode = loopNoise('wind', 0.05);
   if (!wantWind && windNode) { windNode.stop(); windNode = null; }
 }
 
