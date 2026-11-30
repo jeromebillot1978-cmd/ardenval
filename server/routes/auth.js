@@ -6,6 +6,7 @@
  *  POST /api/auth/logout    se déconnecter
  *  GET  /api/auth/me        joueur courant
  */
+import { isProfane } from '../utils/profanity.js';
 import { Router } from 'express';
 import crypto from 'node:crypto';
 import { tx } from '../db.js';
@@ -47,6 +48,7 @@ router.post('/register', rateLimit, ah(async (req, res) => {
   if (!validUsername(username)) return res.status(400).json({ error: 'Nom : 3 à 20 caractères (lettres, chiffres, espace, - ou _).' });
   if (typeof password !== 'string' || password.length < 4) return res.status(400).json({ error: 'Mot de passe : 4 caractères minimum.' });
   const name = username.trim();
+  if (isProfane(name) || (kingdomName && isProfane(kingdomName))) return res.status(400).json({ error: 'Ce nom contient un mot interdit. Choisissez-en un autre.' });
   const kName = kingdomName ? String(kingdomName).trim().slice(0, 40) : null;
   const current = await readPlayer(req);
 

@@ -16,6 +16,7 @@ import { track } from '../services/analytics.js';
 import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
 import { GameError } from '../utils/errors.js';
+import { assertCleanName } from '../utils/profanity.js';
 import * as repo from '../repo.js';
 import { ah } from '../utils/async.js';
 
@@ -119,6 +120,7 @@ router.post('/tutorial-done', act((s) => { s.tutorialDone = true; }));
 router.post('/rename', act(async (s, b, ctx, now, req, db) => {
   const name = String(b.name || '').trim().slice(0, 40);
   if (name.length < 3) throw new GameError('Nom trop court (3 caractères minimum).');
+  assertCleanName(name, GameError);
   s.name = name;
   await repo.renameKingdom(db, req.player.id, name);
 }));

@@ -131,7 +131,8 @@ export function buildingTime(id, level, state = null, now = Date.now()) {
   const mult = state ? Math.max(0.3, 1 + bonuses(state, now).buildTime) : 1;
   const t = Math.max(3, Math.round(b.baseTime * Math.pow(b.timeFactor, level - 1) * mult));
   // Début de partie rapide : les 3 premiers niveaux se construisent en quelques secondes.
-  return level <= 3 ? Math.min(t, 2 + 3 * level) : t;
+  // Niveaux 1-2 : 2 s (le tutoriel ne fait pas attendre), niveau 3 : 11 s au plus.
+  return level <= 2 ? Math.min(t, 2) : level <= 3 ? Math.min(t, 2 + 3 * level) : t;
 }
 export function buildingRate(id, level) {
   const b = BUILDINGS[id];

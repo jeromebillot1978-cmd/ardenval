@@ -45,7 +45,12 @@ export function rewardHTML(reward) {
 export const need = (cost) => `data-need='${JSON.stringify(cost)}'`;
 
 /* ------------------------------- Toasts --------------------------------- */
+const toastQueue = [];
 export function toast(type, title, message = '', ms = 4500) {
+  // Une fenêtre est ouverte : les messages (hors erreurs) attendent sa fermeture
+  // au lieu de la recouvrir.
+  const m = document.getElementById('modal');
+  if (type !== 'error' && m && !m.hidden) { toastQueue.push([type, title, message, ms]); if (toastQueue.length > 6) toastQueue.shift(); return; }
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = `toast t-${type}`;
@@ -73,6 +78,11 @@ export function closeModal() {
   document.getElementById('modal').hidden = true;
   document.getElementById('modal-body').innerHTML = '';
   if (onCloseCb) { const cb = onCloseCb; onCloseCb = null; cb(); }
+  // Messages mis en attente pendant la fenêtre (3 au plus, les plus récents).
+  setTimeout(() => {
+    if (!document.getElementById('modal').hidden) return;
+    toastQueue.splice(0, toastQueue.length).slice(-3).forEach((t, i) => setTimeout(() => toast(...t), i * 250));
+  }, 350);
 }
 export const isModalOpen = () => !document.getElementById('modal').hidden;
 

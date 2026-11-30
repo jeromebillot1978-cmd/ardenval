@@ -19,6 +19,7 @@ import {
   buildingUnlocked, unitLock, unitCost, enemyPower, seasonOf, heroStats, tileLevel,
 } from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
+import { assertCleanName } from '../utils/profanity.js';
 import { getWorld, idx, xy, inBounds, makeArmy, enemyTargetPower } from './worldgen.js';
 import { simulateBattle, simulateGauntlet, playerSide, enemySide, bossSide, applyLosses } from './combat.js';
 import { scheduleNextEvent, triggerRandomEvent, resolveRaid } from './events.js';
@@ -340,6 +341,7 @@ export function upgradeUnit(state, unitId, ctx) {
 export function renameHero(state, name) {
   const n = String(name || '').trim().slice(0, 24);
   assert(n.length >= 2, 'Nom trop court.');
+  assertCleanName(n, GameError);
   state.hero.name = n;
 }
 

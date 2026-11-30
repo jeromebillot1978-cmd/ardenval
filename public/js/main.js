@@ -603,6 +603,28 @@ function bindGlobal() {
   $('#btn-menu').addEventListener('click', openAccount);
   $('#btn-help').addEventListener('click', runTutorial);
   $('#decree-btn').addEventListener('click', () => openDecree(ctx));
+  // Hauteurs réelles de l'en-tête et de la barre de ressources (positions collantes exactes).
+  const measureBars = () => {
+    const top = document.querySelector('.topbar'), res = document.getElementById('resbar');
+    if (top) document.documentElement.style.setProperty('--top-h', `${top.offsetHeight}px`);
+    if (res) document.documentElement.style.setProperty('--res-h', `${res.offsetHeight}px`);
+  };
+  addEventListener('resize', measureBars);
+  new ResizeObserver(measureBars).observe(document.querySelector('.topbar'));
+  new ResizeObserver(measureBars).observe(document.getElementById('resbar'));
+  // Infobulles du menu (utile quand il est réduit à des icônes).
+  document.querySelectorAll('#nav button').forEach((b) => { if (!b.title) b.title = b.querySelector('b')?.textContent || ''; });
+  // Conformité CrazyGames : Espace et flèches ne font pas défiler la page (sauf dans un champ de saisie).
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(e.code)) {
+      if (e.code === 'Space' && t && t.tagName === 'BUTTON') return; // activation clavier d'un bouton
+      e.preventDefault();
+    }
+  }, { passive: false });
+  // Pas de menu contextuel (appui long sur mobile) en dehors des champs.
+  window.addEventListener('contextmenu', (e) => { if (!['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) e.preventDefault(); });
   $('#modal-close').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
   document.addEventListener('keydown', (e) => {

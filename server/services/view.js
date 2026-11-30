@@ -88,6 +88,7 @@ export function publicState(state, now) {
   const bo = bonuses(state, now);
   return {
     serverTime: now,
+    createdAt: state.createdAt,
     name: state.name,
     level: state.level, xp: state.xp, xpNext: state.level < GAME.maxLevel ? xpToNext(state.level) : 0,
     maxTownhall: maxTownhall(state.level),

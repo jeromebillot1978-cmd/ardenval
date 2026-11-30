@@ -9,6 +9,7 @@
  *  `deliveries`, appliquée à son prochain chargement.
  * ============================================================================
  */
+import { censor, assertCleanName } from '../utils/profanity.js';
 import { RESOURCES, RESOURCE_INFO, RARITIES, GAME } from '../../public/shared/gameData.js';
 import { canAfford } from '../../public/shared/rules.js';
 import * as repo from '../repo.js';
@@ -71,9 +72,10 @@ export async function createAlliance(db, playerId, state, body, now, ctx) {
   assert(!(await repo.membershipOf(db, playerId)), 'Quittez d’abord votre alliance actuelle.');
   const name = String(body.name || '').trim().slice(0, 32);
   const tag = String(body.tag || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  const description = String(body.description || '').trim().slice(0, 400);
+  const description = censor(String(body.description || '').trim().slice(0, 400));
   assert(name.length >= 3, 'Nom trop court (3 caractères minimum).');
   assert(tag.length >= 2, 'Blason trop court (2 à 5 lettres ou chiffres).');
+  assertCleanName(`${name} ${tag}`, GameError);
   assert(!(await repo.allianceByNameOrTag(db, name, tag)), 'Ce nom ou ce blason est déjà pris.');
   assert((state.level || 1) >= GAME.allianceLevel, `Niveau ${GAME.allianceLevel} requis pour fonder une alliance.`);
   pay(state, ALLIANCE_COST);
@@ -236,7 +238,7 @@ export async function chatChannel(db, playerId, channel) {
 }
 export async function postChat(db, playerId, state, body, now) {
   const channel = await chatChannel(db, playerId, String(body.channel || 'world'));
-  const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 280);
+  const text = censor(String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 280));
   assert(text.length >= 1, 'Message vide.');
   const last = lastMessage.get(playerId) || 0;
   assert(now - last >= 2500, 'Doucement, messager ! Attendez un instant entre deux messages.');

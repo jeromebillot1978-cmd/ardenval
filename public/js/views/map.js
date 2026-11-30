@@ -61,6 +61,7 @@ const rbossAt = (i) => byI(game.map.regionBosses, i);
 const eventAt = (i) => byI(game.map.events, i);
 const dbossAt = (i) => (game.map.dailyBoss && game.map.dailyBoss.i === i && !game.map.dailyBoss.done ? game.map.dailyBoss : null);
 const treasureAt = (i) => (game.map.treasures || []).includes(i);
+const LITE = document.documentElement.classList.contains('lite');
 let regionCache = null, hintCache = null, hintSrc = null;
 function regionIdx(i) {
   if (!regionCache || regionCache.length !== N() * N()) {
@@ -198,7 +199,7 @@ function draw() {
         const f = depth === 1;
         c.fillStyle = ['#2b231b', '#2b231b', '#211b15', '#1a1511', '#141010'][depth];
         c.fillRect(px, py, s + 1, s + 1);
-        const wave = 0.035 + 0.03 * Math.sin(tnow0 / 1700 + hash(x, y) * 6.28 + x * 0.35);
+        const wave = LITE ? 0.04 : 0.035 + 0.03 * Math.sin(tnow0 / 1700 + hash(x, y) * 6.28 + x * 0.35);
         c.fillStyle = `rgba(214,222,235,${(wave * (depth >= 2 ? 1.2 : 0.7)).toFixed(3)})`;
         c.fillRect(px, py, s + 1, s + 1);
         const h = hintAt(i);
@@ -766,7 +767,7 @@ export function afterRender(root, ctx) {
   setTimeout(draw, 350);
   // Animation douce des bandes errantes (pulsation et marche).
   // Animation douce : brume ondulante, indices, événements, bandes errantes (≈ 6 images/s, coupée si l'onglet est caché).
-  if (!window.__mapAnim) window.__mapAnim = setInterval(() => { if (!document.hidden && document.getElementById('world') && !drag) draw(); }, 160);
+  if (!window.__mapAnim) window.__mapAnim = setInterval(() => { if (!document.hidden && document.getElementById('world') && !drag) draw(); }, document.documentElement.classList.contains('lite') ? 600 : 160);
   if (!window.__mapResize) {
     window.__mapResize = true;
     addEventListener('resize', () => { if (document.getElementById('world')) draw(); });

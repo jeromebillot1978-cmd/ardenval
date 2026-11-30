@@ -21,7 +21,10 @@ const GW = 16, GH = 16;
 let cv, c, W = 0, H = 0, DPR = 1, TW = 64, TH = 32, OX = 0, OY = 0;
 let game = null, running = false, lastFrame = 0, onPick = null, hover = null;
 /** Qualité adaptative : 60 i/s visés ; si l'appareil peine (> 14 ms par image), 30 i/s et moins d'effets. */
-const perf = { interval: 1000 / 60, avg: 8, low: false, samples: 0 };
+const LITE = typeof document !== 'undefined' && document.documentElement.classList.contains('lite');
+// Mode allégé (Safari, mobile, petites machines) : 30 images/s au plus.
+const perf = { interval: LITE ? 1000 / 30 : 1000 / 60, avg: 8, low: LITE, samples: 0 };
+let onScreen = true;
 let ground = null, groundKey = '';
 let walkers = [], particles = [], lights = [], emissive = [];
 let objects = [];
@@ -46,7 +49,9 @@ const tier = (l) => (l >= 20 ? 3 : l >= 10 ? 2 : l >= 1 ? 1 : 0);
 /* --------------------------- Temps, saison, météo ------------------------ */
 function env(now) {
   const d = new Date(now);
-  const hour = d.getHours() + d.getMinutes() / 60;
+  // Première heure de jeu : toujours en plein jour (premier écran lisible).
+  const fresh = game?.createdAt && now - game.createdAt < 3600000;
+  const hour = fresh ? 13 : d.getHours() + d.getMinutes() / 60;
   const m = d.getMonth();
   const season = m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 7 ? 'summer' : m >= 8 && m <= 10 ? 'autumn' : 'winter';
   // Lumière du jour : 0 la nuit, 1 en plein jour (aube 6-8 h, crépuscule 18-20 h 30).
@@ -98,7 +103,8 @@ for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
 
 /* ------------------------------- Taille ---------------------------------- */
 function resize() {
-  DPR = perf.low ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  // Mode allégé sur grand écran (tablette) : résolution interne réduite.
+  DPR = LITE && cv.clientWidth > 700 ? 0.75 : perf.low ? 1 : Math.min(2, window.devicePixelRatio || 1);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   TW = Math.min((W * 0.98) / GW * 1.0, (H * 0.98) / GH * 2) ; TH = TW / 2;
@@ -658,7 +664,7 @@ function frame(ts) {
   if (!running) return;
   if (!cv.isConnected) { running = false; return; }
   requestAnimationFrame(frame);
-  if (document.hidden || ts - lastFrame < perf.interval - 2) return;
+  if (document.hidden || !onScreen || ts - lastFrame < perf.interval - 2) return;
   const dt = Math.min(100, ts - (lastFrame || ts));
   lastFrame = ts;
   const t0 = performance.now();
@@ -708,7 +714,7 @@ function frame(ts) {
   perf.avg = perf.avg * 0.92 + cost * 0.08;
   if (++perf.samples > 60) {
     if (!perf.low && perf.avg > 14) { perf.low = true; perf.interval = 1000 / 30; DPR = 1; resize(); }
-    else if (perf.low && perf.avg < 6) { perf.low = false; perf.interval = 1000 / 60; }
+    else if (perf.low && !LITE && perf.avg < 6) { perf.low = false; perf.interval = 1000 / 60; }
     perf.samples = 0;
   }
 }
@@ -731,6 +737,8 @@ export function mountIso(canvas, g, onSelect, onHover) {
   cv = canvas; c = cv.getContext('2d'); game = g; onPick = onSelect;
   walkers = []; particles = [];
   resize();
+  // Aucun dessin quand le royaume n'est pas visible à l'écran.
+  try { new IntersectionObserver((es) => { onScreen = es.some((e) => e.isIntersecting); }).observe(canvas); } catch { onScreen = true; }
   canvas.addEventListener('click', (ev) => { const id = pick(ev.clientX, ev.clientY); if (id) onPick?.(id); });
   canvas.addEventListener('pointermove', (ev) => { const id = pick(ev.clientX, ev.clientY); if (id !== hover) { hover = id; onHover?.(id, ev); } canvas.style.cursor = id ? 'pointer' : 'default'; });
   canvas.addEventListener('pointerleave', () => { hover = null; onHover?.(null); });

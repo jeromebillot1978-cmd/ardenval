@@ -491,16 +491,12 @@ body.action-open { overflow: hidden; }
 .touch button.on { background: rgba(227,181,74,.45); transform: scale(.94); }
 .touch .pad, .touch .acts { display: flex; gap: .6rem; }
 .touch .t-jump { width: 74px; height: 74px; }
-@media (hover: none), (pointer: coarse) {
-  .touch { display: flex; }
-  .action-help { display: none; }
-  .action-stage { width: min(100%, calc((100vh - 190px) * 480 / 272)); }
-}
+.action-overlay.has-touch .action-stage { width: min(100%, calc((100vh - 190px) * 480 / 272)); }
 @media (orientation: landscape) and (max-height: 520px) {
   .action-overlay { flex-direction: row; flex-wrap: wrap; }
-  .action-top { position: absolute; bottom: .6rem; left: 50%; transform: translateX(-50%); width: auto; z-index: 3; }
+  .action-top { position: absolute; top: .4rem; right: .5rem; left: auto; transform: none; width: auto; z-index: 3; }
   .action-title, .quit-label { display: none; }
-  .action-buttons .icon-btn, .action-buttons .btn { opacity: .85; }
+  .action-buttons .icon-btn, .action-buttons .btn { opacity: .85; min-height: 36px; min-width: 36px; width: 36px; height: 36px; padding: 0; }
   .action-stage { width: min(100%, calc((100vh - 20px) * 480 / 272)); }
   .touch { position: absolute; bottom: .5rem; left: 0; right: 0; pointer-events: none; }
   .touch button { pointer-events: auto; opacity: .8; }

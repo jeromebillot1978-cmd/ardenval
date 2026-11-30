@@ -8,6 +8,7 @@
  *  Mobile : croix directionnelle et boutons à l'écran (multi-touches).
  * ============================================================================
  */
+import { platform } from '../platform/crazygames.js';
 import { createGame } from './game.js';
 import { audio } from './audio.js';
 
@@ -27,8 +28,8 @@ const KEYS = {
 export function startActionRun(run, onFinish) {
   const root = document.createElement('div');
   root.className = 'action-overlay';
-  // Écran tactile : on affiche toujours les boutons (même si le navigateur se déclare « souris »).
-  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) root.classList.add('has-touch');
+  // Contrôles tactiles selon le type d'appareil (SDK CrazyGames sur CrazyGames).
+  if (platform.touchControls) root.classList.add('has-touch');
   root.innerHTML = `
     <div class="action-top">
       <b class="action-title">⚔️ ${escapeHtml(run.name)} <span>· niveau ${run.lvl}</span></b>

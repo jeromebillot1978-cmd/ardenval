@@ -46,6 +46,19 @@ export const platform = {
   },
   on(evt, fn) { listeners[evt]?.push(fn); },
 
+  /**
+   * Type d'appareil : 'desktop' | 'tablet' | 'mobile'. Sur CrazyGames, on
+   * utilise l'information système du SDK (exigence : pas de détection du
+   * toucher) ; ailleurs, le type de pointeur principal du navigateur.
+   */
+  deviceType() {
+    try { if (this.enabled) { const t = SDK().user?.systemInfo?.device?.type; if (t) return t; } } catch { /* SDK indisponible */ }
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (!coarse) return 'desktop';
+    return Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'mobile';
+  },
+  get touchControls() { return this.deviceType() !== 'desktop'; },
+
   loadingStart() { try { if (this.enabled) SDK().game.loadingStart(); } catch { /* ignoré */ } },
   loadingStop() { try { if (this.enabled) SDK().game.loadingStop(); } catch { /* ignoré */ } },
   gameplayStart() { if (playing) return; playing = true; try { if (this.enabled) SDK().game.gameplayStart(); } catch { /* ignoré */ } },
