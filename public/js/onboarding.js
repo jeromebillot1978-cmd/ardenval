@@ -2,10 +2,10 @@
  * ============================================================================
  *  Tutoriel guidé des premières minutes (≈ 60 s, piloté par le serveur)
  * ============================================================================
- *   1. 🎁 Cadeau de bienvenue              → première récompense en < 30 s
- *   2. 🪚 Construction guidée de la Scierie → terminée en 5 s
- *   3. 🏹 Recrutement de 5 archers          → caserne déjà construite
- *   4. ⚔️ Première bataille                 → < 2 min
+ *   1. 🎁 Cadeau de bienvenue              → première récompense en < 10 s
+ *   2. ⚔️ Combat JOUABLE (héros contre 3 brigands, vue de côté) → < 15 s
+ *   3. 🪚 Construction guidée de la Scierie → terminée en 2 s
+ *   4. 🏹 Recrutement de 5 archers          → caserne déjà construite
  *   5. ❓ Première énigme                   → < 90 s
  *   6. 🧰 Coffre du débutant + objet rare
  *  Une carte « coach » en bas d'écran, gros boutons, flèche lumineuse sur
@@ -24,7 +24,7 @@ const STEPS = {
   gift: { icon: '🎁', title: 'Bienvenue, Seigneur !', text: 'Le conseil du royaume vous offre un cadeau pour bien commencer.', button: 'Ouvrir le cadeau' },
   build: { icon: '🪚', title: 'Construisez !', text: 'Améliorez la Scierie : le chantier ne dure que quelques secondes.', button: 'Améliorer la Scierie', view: 'kingdom', target: '[data-building="sawmill"] [data-action="build"]' },
   recruit: { icon: '🏹', title: 'Levez une armée', text: 'Recrutez 5 archers à la Caserne.', button: 'Recruter 5 archers', view: 'army', target: '[data-unit="archer"] [data-action="recruit"]' },
-  battle: { icon: '⚔️', title: 'Des pillards aux portes !', text: 'Trois brigands rôdent près du château. Repoussez-les avec vos archers et votre héros.', button: 'Défendre le royaume' },
+  battle: { icon: '⚔️', title: 'Des pillards aux portes !', text: 'Trois brigands attaquent le château. Prenez le contrôle de votre héros et repoussez-les !', button: '⚔️ Combattre !', alt: 'Combat automatique' },
   riddle: { icon: '❓', title: 'La Pierre des énigmes', text: 'Un gardien pose une question. Bonne réponse : cristal et or !', button: 'Écouter l’énigme' },
   chest: { icon: '🧰', title: 'Coffre du débutant', text: 'Bravo ! Ouvrez votre coffre : ressources, cristal et une arme rare.', button: 'Ouvrir le coffre' },
 };
@@ -45,7 +45,7 @@ function hide() { document.getElementById('coach')?.remove(); document.querySele
 /** Appelé à chaque mise à jour de l'état. */
 export function updateOnboarding(g) {
   const ob = g?.onboarding;
-  if (!api || !ob || ob.done || !ob.name) { hide(); return; }
+  if (!api || !ob || ob.done || !ob.name || document.body.classList.contains('action-open')) { hide(); return; }
   const s = STEPS[ob.name];
   const total = Object.keys(STEPS).length;
   if (lastStep !== ob.name) { lastStep = ob.name; trackClient('tutorial_view', ob.name); if (s.view && api.view() !== s.view) api.go(s.view); }
@@ -56,6 +56,7 @@ export function updateOnboarding(g) {
       <div class="coach-icon">${s.icon}</div>
       <div class="coach-body"><div class="coach-step">Étape ${ob.step + 1} / ${total}</div><b>${s.title}</b><p>${s.text}</p></div>
       <div class="coach-actions">${btn}
+      ${s.alt && !job ? `<button class="btn btn-sm" data-coach="auto">${s.alt}</button>` : ''}
       <button class="btn btn-ghost btn-sm" data-coach="skip">Passer</button></div>
       <div class="coach-progress"><i style="width:${(ob.step / total) * 100}%"></i></div></div>`;
   // Flèche lumineuse sur l'élément à toucher (après le rendu de la vue).
@@ -91,8 +92,33 @@ async function onClick(e) {
         break;
       }
       case 'battle': {
-        const out = await api.ctx.act('/game/onboarding', { action: 'battle' });
-        if (out?.result?.battle) { platform.happytime(); api.showBattle(out.result.battle); }
+        // Repli accessible : bataille automatique (sans contrôle du héros).
+        if (b.dataset.coach === 'auto') {
+          const out = await api.ctx.act('/game/onboarding', { action: 'battle' });
+          if (out?.result?.battle) { platform.happytime(); api.showBattle(out.result.battle); }
+          break;
+        }
+        const out = await api.ctx.act('/game/onboarding', { action: 'battle-start' });
+        const run = out?.result?.run;
+        if (!run) break;
+        hide();
+        api.ctx.pausePolling?.(true);
+        trackClient('tutorial_fight', 'start');
+        (await import('./action/index.js')).startActionRun(run, async (res) => {
+          api.ctx.pausePolling?.(false);
+          const end = await api.ctx.act('/game/onboarding', { action: 'battle-end', runId: run.id, won: !!res.won, kills: res.kills });
+          const r = end?.result;
+          if (r?.won) {
+            platform.happytime(); confetti();
+            trackClient('tutorial_fight', 'win');
+            rewardReveal('🏆 Première victoire !', r.loot, null, `<p class="muted">Les pillards fuient en ${r.time} s ! Construisez maintenant votre royaume pour lever une armée.</p>`);
+          } else {
+            trackClient('tutorial_fight', 'retry');
+            openModal(`<h2>${res.retreat ? '🏳️ Retraite' : '💪 Encore un effort !'}</h2><p>Avancez avec <b>→</b> (ou ▶) et frappez avec <b>J / X</b> (ou ⚔️). Les brigands sont lents : frappez-les avant qu’ils ne frappent.</p>
+              <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" data-close>Réessayer</button></div>`, (r2) => r2.querySelector('[data-close]').addEventListener('click', closeModal));
+          }
+          updateOnboarding(api.ctx.game());
+        });
         break;
       }
       case 'riddle': {
@@ -105,8 +131,9 @@ async function onClick(e) {
         if (out) {
           platform.happytime();
           rewardReveal('🧰 Coffre du débutant', out.result.reward, out.result.item,
-            '<p class="muted">Vous savez construire, recruter, combattre et répondre aux énigmes. Explorez la carte, rejoignez une alliance et revenez chaque jour pour votre cadeau !</p>', { chest: true });
+            '<p class="muted">Vous savez combattre, construire, recruter et répondre aux énigmes. Suivez maintenant l’<b>objectif</b> affiché en haut de l’écran : il vous guide pas à pas.</p>', { chest: true });
           hide();
+          api.go('kingdom');
         }
         break;
       }

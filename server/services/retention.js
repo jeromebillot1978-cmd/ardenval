@@ -15,7 +15,7 @@
  */
 import { ensureExploration } from './exploration.js';
 import { GAME, RESOURCES, UNITS, BUILDINGS } from '../../public/shared/gameData.js';
-import { buildingCost, formatDuration } from '../../public/shared/rules.js';
+import { buildingCost, formatDuration, bonuses } from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
 import { bump, grant, rewardText, addXp, todayKey, chronicle } from './quests.js';
 import { simulateBattle, playerSide, enemySide, applyLosses } from './combat.js';
@@ -31,7 +31,8 @@ const res = (state, k) => ({
 /* -------------------------------------------------------------------------- */
 /*  Tutoriel guidé des premières minutes                                       */
 /* -------------------------------------------------------------------------- */
-export const ONBOARDING_STEPS = ['gift', 'build', 'recruit', 'battle', 'riddle', 'chest'];
+// Le combat jouable vient en 2ᵉ : le joueur joue vraiment dès les 15 premières secondes.
+export const ONBOARDING_STEPS = ['gift', 'battle', 'build', 'recruit', 'riddle', 'chest'];
 
 export function ensureOnboarding(state, now) {
   if (!state.onboarding) {
@@ -69,6 +70,32 @@ export function onboardingAction(state, body, now, ctx) {
     advance(state, now, ctx);
     ctx.notify('success', '🎁 Cadeau de bienvenue', `Le conseil du royaume vous offre ${rewardText(gift)}.`);
     return { reward: gift };
+  }
+  // Combat jouable du tutoriel : une courte arène en vue de côté (3 brigands).
+  if (step === 'battle' && action === 'battle-start') {
+    const bo = bonuses(state, now);
+    ob.run = { id: Math.random().toString(36).slice(2, 12), at: now };
+    return {
+      run: {
+        id: ob.run.id, kind: 'tutorial', lvl: 1, seed: (state.map.seed ^ 0x7a11) >>> 0, name: 'Les pillards aux portes',
+        hero: { name: state.hero.name, level: state.hero.level || 1, cls: state.hero.cls, appearance: state.hero.appearance,
+          atk: (bo.atk || 0) + (bo.heroAtk || 0), def: (bo.def || 0) + (bo.heroDef || 0), hp: (bo.hp || 0) + (bo.heroHp || 0) },
+        roster: ['brigand'], boss: null,
+      },
+    };
+  }
+  if (step === 'battle' && action === 'battle-end') {
+    assert(ob.run && body.runId === ob.run.id, 'Partie inconnue ou déjà terminée.');
+    const seconds = (now - ob.run.at) / 1000;
+    delete ob.run;
+    if (body.won !== true || seconds < 4) return { won: false }; // on peut recommencer, sans blessure
+    const reward = { gold: 250, food: 200, xp: 60 };
+    grant(state, reward, ctx);
+    bump(state, 'battlesWon'); bump(state, 'actionWins'); bump(state, 'campsDestroyed');
+    state.stats.actionRuns = (state.stats.actionRuns || 0) + 1;
+    advance(state, now, ctx);
+    ctx.notify('battle', '🏆 Première victoire !', `Les pillards s’enfuient. Butin : ${rewardText(reward)}.`);
+    return { won: true, loot: reward, xp: reward.xp, time: Math.round(seconds) };
   }
   if (step === 'battle' && action === 'battle') {
     // Première bataille scénarisée : des pillards aux portes du château.

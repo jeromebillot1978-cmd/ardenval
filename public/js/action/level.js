@@ -34,9 +34,10 @@ export const ARCHETYPE = {
   spider: 'spider', skeleton: 'skeleton', wraith: 'ghost', raider: 'knight', blackknight: 'knight',
 };
 
-const SCREENS = { ruins: 4, dungeon: 8, enemy: 7, boss: 2, catacombs: 4 };
+const SCREENS = { ruins: 4, dungeon: 8, enemy: 7, boss: 2, catacombs: 4, tutorial: 1.4 };
 
 export function generateLevel(run) {
+  if (run.kind === 'tutorial') return tutorialLevel(run);
   const r = rng(run.seed);
   const kind = run.kind;
   const cols = SCREENS[kind] * 30;
@@ -123,4 +124,22 @@ export function generateLevel(run) {
   if (kind === 'enemy') spawns.push({ id: 'warlord', type: 'champion', x: (cols - 12) * T, y: (ground[cols - 12] - 3) * T });
   if (kind === 'boss') level.exit = null;
   return level;
+}
+
+/**
+ * Arène du tutoriel : sol plat, aucun piège, trois brigands, porte scellée
+ * jusqu'à leur défaite. Se termine en 20 à 40 secondes.
+ */
+function tutorialLevel(run) {
+  const cols = 42;
+  const grid = new Uint8Array(ROWS * cols);
+  const ground = new Array(cols).fill(13);
+  for (let x = 0; x < cols; x++) for (let y = 13; y < ROWS; y++) grid[y * cols + x] = SOLID;
+  for (let y = 0; y < ROWS; y++) { grid[y * cols] = SOLID; grid[y * cols + cols - 1] = SOLID; grid[y * cols + cols - 2] = SOLID; }
+  const spawns = [14, 21, 28].map((c) => ({ id: 'brigand', type: 'soldier', x: c * T, y: 11 * T }));
+  const candles = [6, 17, 25, 33].map((c) => ({ x: c * T + 4, y: 12 * T - 10 }));
+  return {
+    kind: 'tutorial', cols, rows: ROWS, grid, ground, spawns, candles, theme: 'ruins',
+    start: { x: 3 * T, y: 11 * T }, exit: { x: (cols - 5) * T, y: 10 * T, locked: true }, arena: null, seed: run.seed, tutorial: true,
+  };
 }

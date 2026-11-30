@@ -33,6 +33,7 @@ import * as adventure from './views/adventure.js';
 import * as army from './views/army.js';
 import * as map from './views/map.js';
 import * as quests from './views/quests.js';
+import { goalText } from './views/quests.js';
 import * as market from './views/market.js';
 import * as reports from './views/reports.js';
 import * as achievements from './views/achievements.js';
@@ -231,6 +232,26 @@ store.subscribe(() => {
   renderView();
 });
 
+/**
+ * Objectif en cours toujours visible (après le tutoriel) : chapitre de la
+ * quête principale, prochain but et récompense. Un clic ouvre les quêtes.
+ */
+function renderObjective(g) {
+  const el = document.getElementById('objective');
+  if (!el) return;
+  const m = g.quests?.main;
+  const show = m && g.onboarding?.done && store.view !== 'quests';
+  el.hidden = !show;
+  if (!show) return;
+  const goal = m.goals.find((x) => !x.done) || m.goals[0];
+  const ready = m.done;
+  const html = `<span class="obj-ico">${ready ? '🎁' : '🎯'}</span><span class="obj-txt"><b>${ready ? 'Récompense prête !' : `Objectif · ${esc(m.title)}`}</b>
+    <span>${ready ? 'Réclamez-la dans Quêtes' : `${esc(goalText(goal))} — ${fmt(goal.progress)} / ${fmt(goal.value)}`}</span></span>
+    <span class="obj-bar"><i style="width:${Math.round((Math.min(goal.progress, goal.value) / Math.max(1, goal.value)) * 100)}%"></i></span>`;
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  el.classList.toggle('ready', !!ready);
+}
+
 /** En-tête, bandeaux, pastille de quête. */
 function renderChrome() {
   const g = store.game;
@@ -242,6 +263,7 @@ function renderChrome() {
   const bn = g.royal?.banner && COSMETICS[g.royal.banner];
   document.querySelector('.topbar')?.style.setProperty('--banner', bn ? bn.color : 'transparent');
   updateDecreeButton(g.onboarding && !g.onboarding.done ? null : g);
+  renderObjective(g);
   $('#player-name').textContent = store.player?.username || '';
   $('#score').textContent = fmt(g.score);
   $('#lvl').textContent = g.level;
@@ -347,6 +369,7 @@ function navigate(view, initial = false) {
   sound.setContext({ view, weatherNow: env.weather, night: env.day < 0.4 });
   if (!initial) window.scrollTo({ top: 0, behavior: 'smooth' });
   VIEWS[view].load?.(ctx);
+  if (store.game) renderObjective(store.game);
 }
 
 /* ========================================================================== */
@@ -608,15 +631,19 @@ function bindGlobal() {
   $('#btn-menu').addEventListener('click', openAccount);
   $('#btn-help').addEventListener('click', runTutorial);
   $('#decree-btn').addEventListener('click', () => openDecree(ctx));
+  $('#objective').addEventListener('click', () => navigate('quests'));
   // Hauteurs réelles de l'en-tête et de la barre de ressources (positions collantes exactes).
   const measureBars = () => {
     const top = document.querySelector('.topbar'), res = document.getElementById('resbar');
     if (top) document.documentElement.style.setProperty('--top-h', `${top.offsetHeight}px`);
     if (res) document.documentElement.style.setProperty('--res-h', `${res.offsetHeight}px`);
+    const obj = document.getElementById('objective');
+    document.documentElement.style.setProperty('--obj-h', obj && !obj.hidden ? `${obj.offsetHeight + 6}px` : '0px');
   };
   addEventListener('resize', measureBars);
   new ResizeObserver(measureBars).observe(document.querySelector('.topbar'));
   new ResizeObserver(measureBars).observe(document.getElementById('resbar'));
+  new ResizeObserver(measureBars).observe(document.getElementById('objective'));
   // Infobulles du menu (utile quand il est réduit à des icônes).
   document.querySelectorAll('#nav button').forEach((b) => { if (!b.title) b.title = b.querySelector('b')?.textContent || ''; });
   // Conformité CrazyGames : Espace et flèches ne font pas défiler la page (sauf dans un champ de saisie).

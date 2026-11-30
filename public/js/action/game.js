@@ -56,6 +56,7 @@ const ABILITY_MOVE = { fear: 'roar', reflect: 'shield', lifedrain: 'drain', summ
  * @param onEnd    appelé une fois : { won, retreat, kills, gold, time, bossDamage }
  */
 export function createGame(canvas, run, onEnd) {
+  const touchUI = !!canvas.closest?.('.has-touch');
   const c = canvas.getContext('2d');
   c.imageSmoothingEnabled = false;
   const level = generateLevel(run);
@@ -176,6 +177,11 @@ export function createGame(canvas, run, onEnd) {
       burst(e.x + e.w / 2, e.y + e.h / 2, e.type === 'ghost' ? '#d8e0f0' : '#9a2a3a', 14, 2.5);
       if (Math.random() < 0.5) dropFrom(e.x + e.w / 2, e.y);
       if (e.type === 'champion' && door) { door.locked = false; sfx.door(); say('La porte du trône s’ouvre !'); }
+      if (level.tutorial && door && door.locked) {
+        const left = enemies.filter((x) => x.alive && x.type !== 'bat').length;
+        if (!left) { door.locked = false; sfx.door(); say('Victoire ! Rejoignez la porte →', 200); }
+        else say(`Encore ${left} brigand${left > 1 ? 's' : ''} !`, 90);
+      }
     }
     void isSub;
   }
@@ -258,7 +264,7 @@ export function createGame(canvas, run, onEnd) {
     }
     // Porte de sortie
     if (door && overlap(hero, door)) {
-      if (door.locked) { if (S.msgT <= 0) say('La porte est scellée : terrassez le champion du château !', 120); }
+      if (door.locked) { if (S.msgT <= 0) say(level.tutorial ? 'Repoussez d’abord les brigands !' : 'La porte est scellée : terrassez le champion du château !', 120); }
       else finish(true);
     }
     // Arène du boss
@@ -640,7 +646,7 @@ export function createGame(canvas, run, onEnd) {
   }
 
   startMusic(false);
-  say(level.kind === 'enemy' ? 'Atteignez la salle du trône et terrassez son champion !' : level.kind === 'boss' ? 'Un grondement résonne au fond du repaire…' : 'Trouvez la sortie !', 160);
+  say(level.tutorial ? (touchUI ? 'Avancez ▶ et frappez ⚔️ les 3 brigands !' : 'Avancez (→) et frappez (J ou X) les 3 brigands !') : level.kind === 'enemy' ? 'Atteignez la salle du trône et terrassez son champion !' : level.kind === 'boss' ? 'Un grondement résonne au fond du repaire…' : 'Trouvez la sortie !', 240);
 
   return {
     input,

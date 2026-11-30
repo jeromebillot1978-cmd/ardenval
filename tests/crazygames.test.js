@@ -38,25 +38,39 @@ before(async () => {
 });
 after(() => server.close());
 
-test('premières minutes : cadeau < 30 s, construction guidée, bataille < 2 min, énigme < 90 s, coffre final', async () => {
+test('premières minutes : cadeau, COMBAT JOUABLE en 2ᵉ étape, construction sans attente, recrutement, énigme, coffre', async () => {
   const t0 = Date.now();
   let r = await call('GET', '/game/state');
   assert.equal(r.data.state.onboarding.name, 'gift');
   r = await call('POST', '/game/onboarding', { action: 'claim' });
   assert.equal(r.status, 200);
+  assert.equal(r.data.state.onboarding.name, 'battle');
+  // Combat jouable : arène du tutoriel (vue de côté)
+  r = await call('POST', '/game/onboarding', { action: 'battle-start' });
+  const run = r.data.result.run;
+  assert.equal(run.kind, 'tutorial');
+  assert.deepEqual(run.roster, ['brigand']);
+  // Défaite ou fin trop rapide : on peut recommencer, sans blessure
+  r = await call('POST', '/game/onboarding', { action: 'battle-end', runId: run.id, won: false });
+  assert.equal(r.data.result.won, false);
+  assert.equal(r.data.state.onboarding.name, 'battle');
+  assert.equal(r.data.state.hero.woundedFor || 0, 0);
+  r = await call('POST', '/game/onboarding', { action: 'battle-start' });
+  const run2 = r.data.result.run;
+  const st0 = await loadState(playerId); st0.onboarding.run.at = Date.now() - 15000; await saveState(playerId, st0);
+  r = await call('POST', '/game/onboarding', { action: 'battle-end', runId: run2.id, won: true, kills: 3 });
+  assert.equal(r.data.result.won, true);
+  assert.ok(r.data.result.loot.gold > 0);
   assert.equal(r.data.state.onboarding.name, 'build');
   r = await call('POST', '/game/build', { building: 'sawmill' });
   const job = r.data.state.queue[0];
-  assert.ok(job.end - job.start <= 8000, 'construction guidée en quelques secondes');
-  await saveState(playerId, Object.assign(await loadState(playerId), {})); // pas d'attente réelle :
+  assert.ok(job.end - job.start <= 2500, 'construction du tutoriel en 2 s');
   const s = await loadState(playerId); s.queue[0].end = Date.now() - 1; await saveState(playerId, s);
   r = await call('GET', '/game/state');
   assert.equal(r.data.state.onboarding.name, 'recruit');
   r = await call('POST', '/game/recruit', { unit: 'archer', count: 5 });
   assert.equal(r.status, 200, 'archers disponibles dès la caserne niv. 1');
-  assert.equal(r.data.state.onboarding.name, 'battle');
-  r = await call('POST', '/game/onboarding', { action: 'battle' });
-  assert.equal(r.data.result.battle.winner, 'attacker');
+  assert.equal(r.data.state.onboarding.name, 'riddle');
   r = await call('POST', '/game/onboarding', { action: 'riddle-open' });
   assert.equal(r.data.result.quiz.choices.length, 4);
   r = await call('POST', '/game/onboarding', { action: 'riddle-answer', answer: r.data.result.quiz.choices[0] });
@@ -66,7 +80,9 @@ test('premières minutes : cadeau < 30 s, construction guidée, bataille < 2 min
   assert.equal(r.data.state.onboarding.done, true);
   assert.ok(Date.now() - t0 < 60000);
   const st = await loadState(playerId);
-  assert.ok(st.onboarding.times.gift <= 30 && st.onboarding.times.battle <= 120 && st.onboarding.times.riddle <= 90);
+  assert.ok(st.onboarding.times.gift <= 30 && st.onboarding.times.battle <= 30 && st.onboarding.times.riddle <= 90);
+  // Objectif visible ensuite : la quête principale est fournie
+  assert.ok(r.data.state.quests.main && r.data.state.quests.main.goals.length);
 });
 
 test('cadeau quotidien, série de connexion et coffre gratuit', async () => {
