@@ -3,7 +3,7 @@
 Jeu web de **gestion, d'exploration et de stratégie médiévale**, original, jouable dans le navigateur (PC et mobile).
 La Brume ronge les terres d'Ardenval : bâtissez votre cité, levez une armée menée par votre héros, explorez une grande carte procédurale, résolvez les énigmes des pierres runiques, terrassez les boss légendaires… et levez la Brume.
 
-**En ligne :** https://ardenval-dicu.vercel.app — compte de démonstration **demo / demo123**, ou bouton « Jouer immédiatement ».
+**En ligne :** https://ardenval.jercat.fr — compte de démonstration **demo / demo123**, ou bouton « Jouer immédiatement ».
 
 - **Front-end** : HTML, CSS, JavaScript moderne (modules ES, canvas, SVG animé — aucune compilation)
 - **Back-end** : Node.js + Express

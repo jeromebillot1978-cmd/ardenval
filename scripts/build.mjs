@@ -23,7 +23,7 @@ import zlib from 'node:zlib';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const target = process.argv[2] === 'crazygames' ? 'crazygames' : 'web';
 const out = path.join(root, 'dist', target);
-const API = process.env.ARDENVAL_API || 'https://ardenval-dicu.vercel.app';
+const API = process.env.ARDENVAL_API || 'https://ardenval.jercat.fr';
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });

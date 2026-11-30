@@ -3,7 +3,7 @@
 ## Fichier à téléverser
 `npm run build:crazygames` produit `dist/ardenval-crazygames.zip`, environ 103 Ko compressés et 5 fichiers.
 Il se téléverse sur le portail développeur CrazyGames, en type **HTML5**.
-Le jeu appelle l'API en ligne `https://ardenval-dicu.vercel.app`. Le CORS est ouvert et l'authentification passe par jeton, sans cookie.
+Le jeu appelle l'API en ligne `https://ardenval.jercat.fr`. Le CORS est ouvert et l'authentification passe par jeton, sans cookie.
 
 ## Exigences couvertes
 | Exigence CrazyGames | Mise en œuvre |
