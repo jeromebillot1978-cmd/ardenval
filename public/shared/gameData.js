@@ -295,6 +295,20 @@ export const ACHIEVEMENTS = [
   { id: 'a_alliance',  title: 'Frères d’armes',       desc: 'Rejoindre ou fonder une alliance.', icon: '🤝', stat: 'allianceJoined',   value: 1,   reward: { gold: 800 } },
   { id: 'a_worldboss', title: 'Fléau des titans',     desc: 'Frapper 10 fois le boss mondial.', icon: '🐲', stat: 'worldBossHits',     value: 10,  reward: { crystal: 200 } },
   { id: 'a_secrets5',  title: 'Chercheur de mystères', desc: 'Découvrir 5 lieux secrets.',     icon: '✨', stat: 'secretsFound',       value: 5,   reward: { crystal: 150 } },
+  { id: 'a_rboss1',    title: 'Premier trophée',      desc: 'Vaincre un boss de région.',      icon: '👹', stat: 'regionBossesKilled', value: 1,   reward: { gold: 500, crystal: 10 } },
+  { id: 'a_rboss6',    title: 'Fléau des six régions', desc: 'Vaincre les 6 boss de région.',  icon: '👑', stat: 'regionBossesUnique', value: 6,   reward: { crystal: 800 } },
+  { id: 'a_landmark5', title: 'Chasseur de légendes', desc: 'Découvrir 5 lieux uniques.',      icon: '🏛️', stat: 'landmarksFound',     value: 5,   reward: { gold: 1200 } },
+  { id: 'a_landmark25', title: 'Pilleur de merveilles', desc: 'Accomplir 25 lieux uniques.',   icon: '🗿', stat: 'landmarksCleared',   value: 25,  reward: { crystal: 250 } },
+  { id: 'a_events10',  title: 'Homme de décision',    desc: 'Résoudre 10 événements de carte.', icon: '🎲', stat: 'mapEventsResolved', value: 10,  reward: { gold: 1500 } },
+  { id: 'a_events50',  title: 'Maître du destin',     desc: 'Résoudre 50 événements de carte.', icon: '🔮', stat: 'mapEventsResolved', value: 50,  reward: { crystal: 300 } },
+  { id: 'a_regions2',  title: 'Conquérant de régions', desc: 'Découvrir 2 nouvelles régions.',           icon: '🧭', stat: 'regionsDiscovered',  value: 2,   reward: { gold: 2000 } },
+  { id: 'a_regionsdone', title: 'Unificateur',        desc: 'Conquérir entièrement 3 régions.', icon: '🏅', stat: 'regionsCompleted',  value: 3,   reward: { crystal: 600 } },
+  { id: 'a_map25',     title: 'Arpenteur',            desc: 'Explorer 25 % de la carte.',      icon: '🗺️', stat: 'explorePct',         value: 25,  reward: { crystal: 60 } },
+  { id: 'a_map100',    title: 'Le monde entier',      desc: 'Explorer 100 % de la carte.',     icon: '🌍', stat: 'explorePct',         value: 100, reward: { crystal: 2000 } },
+  { id: 'a_daily7',    title: 'Chasseur nomade',      desc: 'Vaincre 7 boss voyageurs.',       icon: '🐲', stat: 'dailyBossesKilled',  value: 7,   reward: { crystal: 200 } },
+  { id: 'a_treasure30', title: 'Nez pour l’or',       desc: 'Trouver 30 trésors du jour.',     icon: '💰', stat: 'dailyTreasures',     value: 30,  reward: { gold: 6000 } },
+  { id: 'a_legendplace', title: 'Entré dans la légende', desc: 'Accomplir un lieu légendaire.', icon: '🌟', stat: 'legendaryLandmarks', value: 1,   reward: { crystal: 500 } },
+  { id: 'a_secretev',  title: 'Témoin de l’impossible', desc: 'Vivre une rencontre secrète.',  icon: '🦄', stat: 'secretEvents',       value: 1,   reward: { crystal: 120 } },
   { id: 'a_citadel',   title: 'Fin des brumes',       desc: 'Vaincre le Souverain des Brumes.', icon: '🌫️', stat: 'citadelWins',      value: 1,   reward: { gold: 1000000, crystal: 5000 } },
 ];
 
@@ -362,6 +376,6 @@ export const GAME = {
   freeChestSeconds: 4 * 3600,  // coffre gratuit toutes les 4 h
   adChestSeconds: 30 * 60,     // coffre bonus (vidéo) toutes les 30 min
   /** Plafonds quotidiens des récompenses vidéo (publicités récompensées uniquement). */
-  adCaps: { double: 10, chest: 6, speedup: 8, revive: 5, key: 3, boost: 4 },
+  adCaps: { double: 10, chest: 6, speedup: 8, revive: 5, key: 3, boost: 4, scouts: 4 },
   startVillagers: 8,
 };

@@ -29,6 +29,7 @@ import { tickResearch } from './research.js';
 import { tickWarbands } from './warbands.js';
 import { getSecrets } from './secrets.js';
 import { ensureOnboarding, tickLogin, rememberDefeat } from './retention.js';
+import { tickExploration, beforeExplore, afterExplore } from './exploration.js';
 
 /* -------------------------------------------------------------------------- */
 /*  Création et migration                                                      */
@@ -202,6 +203,7 @@ export function update(state, now, ctx, playerId) {
   tavernView(state, now); // renouvelle les aventuriers de la taverne (avant la sauvegarde)
   respawnCamps(state, now);
   tickWarbands(state, now, ctx);
+  tickExploration(state, now, ctx);
   // Statistiques des hauts faits
   state.stats.maxGold = Math.max(state.stats.maxGold || 0, Math.floor(state.resources.gold));
   const season = seasonOf(now);
@@ -373,13 +375,15 @@ export function explore(state, x, y, now, ctx) {
   const i = idx(x, y);
   assert(!state.map.explored[i], 'Case déjà explorée.');
   assert(isFrontier(state.map, x, y), 'Vos éclaireurs ne peuvent explorer que les cases voisines des terres connues.');
+  beforeExplore(state, now);
   pay(state, exploreCost(x, y, world.terrain[i], state, now));
   state.map.explored[i] = 1;
   state.map.known = state.map.known.filter((k) => k !== i);
   bump(state, 'tilesExplored');
   const p = world.poi.get(i);
   addXp(state, 4 + Math.round((p?.lvl || 1) * 0.6), ctx);
-  if (!p) return { found: null };
+  const extra = afterExplore(state, x, y, now, ctx, p && p.t !== 'castle' ? p.t : null);
+  if (!p) return { found: null, ...extra };
 
   // Trésor : récompense immédiate.
   if (p.t === 'treasure') {
@@ -388,13 +392,13 @@ export function explore(state, x, y, now, ctx) {
     tileState(state, i).done = true;
     bump(state, 'treasuresFound');
     ctx.notify('event', '💰 Trésor caché !', `Vos éclaireurs déterrent un coffre : ${rewardText(loot)}.`);
-    return { found: 'treasure', loot };
+    return { found: 'treasure', loot, ...extra };
   }
   const labels = { village: 'un village neutre', ruins: 'des ruines', camp: `un camp de brigands (niv. ${p.lvl})`, mine: 'une mine gardée',
     dungeon: `un donjon : ${p.name}`, enemy: `un château ennemi : ${p.name}`, ally: `un royaume ami : ${p.name}`,
     boss: `le repaire de ${p.boss?.name}`, riddle: 'une Pierre des énigmes', resource: 'un gisement' };
   if (labels[p.t]) ctx.notify(p.t === 'boss' ? 'danger' : 'info', '🧭 Découverte', `Vos éclaireurs ont trouvé ${labels[p.t]} en (${x + 1}, ${y + 1}).`);
-  return { found: p.t };
+  return { found: p.t, ...extra };
 }
 
 /* -------------------------------------------------------------------------- */

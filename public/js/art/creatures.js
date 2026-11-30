@@ -133,6 +133,8 @@ const SPEC = {
   runeguard: [golem, { col: '#6d6f75', eyes: '#7fd8ff' }],
   stormarcher: [humanoid, { gear: 'hood', hat: '#2a3a5a', weapon: 'lightning', cloth: '#2a3a5a', eyes: '#ffe680' }],
   // Boss
+  'boss:bandit': [humanoid, { gear: 'bandana', hat: '#8b1e24', mask: '#1a1414', weapon: 'sword', cloth: '#5a2a1a', beard: '#3a2412', eyes: '#ffd23a' }],
+  'boss:frostqueen': [humanoid, { gear: 'witchhat', hat: '#cfe8f7', weapon: 'staff', orb: '#bfe9ff', skin: '#dfeef7', cloth: '#4a7aa0', eyes: '#7fd8ff', eyeR: 2.4 }],
   'boss:lich': [skull, { crown: true, robe: '#1f1a2e', eyes: '#7fffd8' }],
   'boss:dragon': [dragon, { col: '#8a2a1a', fire: true, wings: true }],
   'boss:hydra': [hydra, { col: '#3f7a4a' }],

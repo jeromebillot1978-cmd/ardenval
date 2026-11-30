@@ -15,7 +15,7 @@ export const trackClient = (kind, value = '') => post('/track', { kind, value, s
 
 export const AD_LABELS = {
   double: 'Doubler la récompense', chest: 'Coffre bonus', speedup: 'Accélérer (−50 %)', revive: 'Réanimer l’armée (60 %)',
-  key: 'Clé de donjon', boost: 'Production ×2 (30 min)',
+  key: 'Clé de donjon', boost: 'Production ×2 (30 min)', scouts: '+15 éclaireurs',
 };
 
 /** Bouton vidéo : affiché seulement si les pubs sont disponibles ET la récompense possible. */

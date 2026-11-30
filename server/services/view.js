@@ -4,6 +4,7 @@
  * QUE les cases explorées (impossible de tricher en lisant les données).
  */
 import { GAME, RESOURCE_INFO, RESOURCES, SEASONS, RESEARCH } from '../../public/shared/gameData.js';
+import { mapLayers, explorationView } from './exploration.js';
 const RESEARCH_IDS = () => RESEARCH;
 import {
   productionRates, storageCap, crystalCap, popCap, population, buildSlots, armyPower, computeScore, wallBonus,
@@ -78,7 +79,7 @@ export function publicMap(state, now) {
       if (near) pois.push({ i, t: 'secret', lvl: sec.lvl, name: sec.name, kind: sec.kind, done: !!tiles[i]?.secret, hidden: !explored[i] });
     }
   }
-  return { size: world.size, terrain, pois, known, warbands: warbandsView(state, now) };
+  return { size: world.size, terrain, pois, known, warbands: warbandsView(state, now), ...mapLayers(state, now) };
 }
 
 export function publicState(state, now) {
@@ -137,6 +138,7 @@ export function publicState(state, now) {
     quests: questsView(state, now),
     achievements: state.achievements,
     map: publicMap(state, now),
+    exploration: explorationView(state, now),
     pendingRaid: state.pendingRaid ? { power: state.pendingRaid.power, army: state.pendingRaid.army, eta: Math.max(0, Math.ceil((state.pendingRaid.at - now) / 1000)) } : null,
     merchantOffer: state.merchantOffer ? { ...state.merchantOffer, remaining: Math.max(0, Math.ceil((state.merchantOffer.expires - now) / 1000)) } : null,
     tutorialDone: state.tutorialDone,

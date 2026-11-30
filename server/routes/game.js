@@ -10,6 +10,7 @@ import { claimQuest } from '../services/quests.js';
 import * as heroes from '../services/heroes.js';
 import { startResearch, cancelResearch } from '../services/research.js';
 import * as retention from '../services/retention.js';
+import * as explo from '../services/exploration.js';
 import { track } from '../services/analytics.js';
 import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
@@ -58,6 +59,12 @@ router.post('/research/cancel', act((s, b, ctx) => cancelResearch(s, ctx)));
 
 // Bandes errantes, secrets, fin de jeu
 router.post('/warband', act((s, b, ctx, now) => engine.attackWarband(s, String(b.id), b.payload || {}, now, ctx)));
+// Exploration (régions, lieux uniques, événements de carte, boss de région, trésors du jour)
+router.post('/explo/event', act((s, b, ctx, now) => explo.resolveEvent(s, String(b.id), Number(b.choice), b.payload || {}, now, ctx)));
+router.post('/explo/landmark', act((s, b, ctx, now) => explo.landmarkAction(s, Number(b.x), Number(b.y), String(b.action), b.payload || {}, now, ctx)));
+router.post('/explo/region-boss', act((s, b, ctx, now) => explo.attackRegionBoss(s, String(b.region), b.payload || {}, now, ctx)));
+router.post('/explo/daily-boss', act((s, b, ctx, now) => explo.attackDailyBoss(s, b.payload || {}, now, ctx)));
+router.post('/explo/treasure', act((s, b, ctx, now) => explo.collectTreasure(s, Number(b.x), Number(b.y), now, ctx)));
 router.post('/secret', act((s, b, ctx, now) => engine.discoverSecret(s, Number(b.x), Number(b.y), now, ctx)));
 router.post('/citadel', act((s, b, ctx, now) => engine.attackCitadel(s, b.payload || {}, now, ctx)));
 

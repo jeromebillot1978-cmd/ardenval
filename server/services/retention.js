@@ -13,6 +13,7 @@
  *    plafonnée, limitée dans le temps et à usage unique.
  * ============================================================================
  */
+import { ensureExploration } from './exploration.js';
 import { GAME, RESOURCES, UNITS, BUILDINGS } from '../../public/shared/gameData.js';
 import { buildingCost, formatDuration } from '../../public/shared/rules.js';
 import { GameError, assert } from '../utils/errors.js';
@@ -254,6 +255,13 @@ export function adReward(state, body, now, ctx) {
       state.buffs.push({ id: 'ad_boost', title: 'Production ×2', icon: '📺', mods: { prod: 1 }, until: now + 30 * 60000 });
       ctx.notify('success', '📺 Production ×2', 'Toutes vos productions sont doublées pendant 30 minutes.');
       out = { ok: true };
+      break;
+    }
+    case 'scouts': {
+      const e = ensureExploration(state, now);
+      e.scouts = Math.min(60, e.scouts + 15);
+      ctx.notify('success', '📺 Éclaireurs en renfort', '+15 éclaireurs prêts à explorer la brume.');
+      out = { scouts: e.scouts };
       break;
     }
     default: throw new GameError('Récompense inconnue.');
