@@ -172,7 +172,7 @@ async function enterGame(player) {
   renderChrome();
   navigate(store.view, true);
   await poll(true); // mémorise la dernière notification sans la rejouer
-  timers.push(setInterval(updateResbar, 250));
+  timers.push(setInterval(updateResbar, document.documentElement.classList.contains('lite') ? 1000 : 250));
   timers.push(setInterval(tickTimers, 1000));
   // Suivi en direct : toutes les 8 s quand l'onglet est visible (aucune requête en arrière-plan).
   timers.push(setInterval(() => { if (!document.hidden) poll(); }, 8000));
@@ -297,21 +297,26 @@ function buildResbar() {
 }
 
 /** Met à jour les compteurs de ressources (interpolation locale). */
+// Écritures DOM seulement si la valeur change (évite un recalcul de mise en page 4 fois par seconde).
+const setText = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };
+const setHTML = (el, v) => { if (el && el.dataset.h !== v) { el.dataset.h = v; el.innerHTML = v; } };
+const setWidth = (el, v) => { if (el && el.style.width !== v) el.style.width = v; };
 function updateResbar() {
   const g = store.game;
   if (!g || !document.getElementById('rv-wood')) return;
   const res = store.liveResources();
   for (const r of RESOURCES) {
     const v = $(`#rv-${r}`);
-    v.textContent = short(res[r]);
+    setText(v, short(res[r]));
     const cap = r === 'crystal' ? (g.crystalCap || g.storageCap) : g.storageCap;
-    v.classList.toggle('full', res[r] >= cap);
-    $(`#rs-${r}`).innerHTML = `${rate(g.rates[r])} · max ${short(cap)}`;
-    $(`#rs-${r}`).classList.toggle('bad', g.rates[r] < 0);
-    $(`#rb-${r}`).style.width = `${Math.min(100, (res[r] / cap) * 100)}%`;
+    if (v.classList.contains('full') !== res[r] >= cap) v.classList.toggle('full', res[r] >= cap);
+    const sub = $(`#rs-${r}`);
+    setHTML(sub, `${rate(g.rates[r])} · max ${short(cap)}`);
+    if (sub.classList.contains('bad') !== g.rates[r] < 0) sub.classList.toggle('bad', g.rates[r] < 0);
+    setWidth($(`#rb-${r}`), `${Math.round(Math.min(100, (res[r] / cap) * 100))}%`);
   }
-  $('#rv-pop').textContent = `${fmt(g.population)} / ${fmt(g.popCap)}`;
-  $('#rv-power').textContent = short(g.armyPower);
+  setText($('#rv-pop'), `${fmt(g.population)} / ${fmt(g.popCap)}`);
+  setText($('#rv-power'), short(g.armyPower));
 }
 
 /** Redessine la vue active en conservant les saisies en cours. */
@@ -356,11 +361,11 @@ function tickTimers(allowRefresh = true) {
   document.querySelectorAll('[data-countdown]').forEach((el) => {
     const left = (Number(el.dataset.countdown) - now) / 1000;
     if (left <= 0) expired = true;
-    el.textContent = left > 0 ? formatDuration(left) : 'terminé…';
+    setText(el, left > 0 ? formatDuration(left) : 'terminé…');
   });
   document.querySelectorAll('[data-start][data-end]').forEach((el) => {
     const s = Number(el.dataset.start), e = Number(el.dataset.end);
-    el.style.width = `${Math.min(100, Math.max(0, ((now - s) / (e - s)) * 100))}%`;
+    setWidth(el, `${Math.round(Math.min(100, Math.max(0, ((now - s) / (e - s)) * 100)) * 10) / 10}%`);
   });
 
   // Coûts et boutons : couleur/activation selon les ressources du moment.

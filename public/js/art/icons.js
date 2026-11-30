@@ -114,27 +114,43 @@ const BG = { building: 'aBg', unit: 'aBgR', resource: 'aBg', poi: 'aBg' };
 const POI_BG = { camp: 'aBgR', enemy: 'aBgR', boss: 'aBgR', dungeon: 'aBgP', secret: 'aBgP', citadel: 'aBgP', village: 'aBgG', ally: 'aBg', riddle: 'aBgP', treasure: 'aBgG', wizardtower: 'aBgP', temple: 'aBg', necropolis: 'aBgP', cursedforest: 'aBgP', sanctuary: 'aBgG', titanfort: 'aBgR', worldtree: 'aBgG', mapevent: 'aBgR', ancientmine: 'aBg', abandoned: 'aBgG' };
 const UNIT_BG = { mage: 'aBgP', paladin: 'aBg', griffin: 'aBgG', catapult: 'aBgG', peasant: 'aBgG' };
 
+
+/* Dégradés partagés : déclarés UNE fois dans la page (au lieu d'être recopiés dans
+   chaque icône, ce qui créait des milliers de nœuds et ralentissait Safari). */
+let defsMounted = false;
+function mountDefs() {
+  if (defsMounted || typeof document === 'undefined' || !document.body) return;
+  defsMounted = true;
+  const d = document.createElement('div');
+  d.setAttribute('aria-hidden', 'true');
+  // Pas de display:none : les dégradés d'un SVG masqué ne s'affichent pas partout.
+  d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  d.innerHTML = `<svg width="0" height="0" focusable="false">${DEFS}</svg>`;
+  document.body.appendChild(d);
+}
+
 const cache = new Map();
 /**
  * @param kind 'building' | 'unit' | 'resource' | 'poi'
  * @param id   identifiant (sawmill, archer, gold, camp…)
  * @param size taille en pixels
  */
-export function iconSVG(kind, id, size = 48, extraClass = '') {
+export function iconSVG(kind, id, size = 48, extraClass = '', standalone = false) {
   const sym = S[id];
   if (!sym) return '';
   const key = `${kind}:${id}`;
   let inner = cache.get(key);
   if (!inner) {
     const bg = kind === 'poi' ? (POI_BG[id] || 'aBg') : kind === 'unit' ? (UNIT_BG[id] || BG.unit) : BG[kind];
-    inner = DEFS + medal(sym, bg);
+    inner = medal(sym, bg);
     cache.set(key, inner);
   }
-  return `<svg class="ico ${extraClass}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-hidden="true">${inner}</svg>`;
+  if (!standalone) mountDefs();
+  return `<svg class="ico ${extraClass}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-hidden="true">${standalone ? DEFS : ''}${inner}</svg>`;
 }
 export const hasIcon = (id) => !!S[id];
 /** Version autonome (avec xmlns) pour conversion en image. */
 export function iconDataURL(kind, id) {
-  const svg = iconSVG(kind, id, 64).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  const svg = iconSVG(kind, id, 64, '', true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

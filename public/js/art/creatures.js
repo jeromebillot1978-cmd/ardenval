@@ -160,23 +160,39 @@ const cache = new Map();
  * Portrait d'une créature.
  * @param id  identifiant d'ennemi (« wolf »), de boss (« boss:dragon ») ou de titan (« titan:phoenix »)
  */
-export function creatureSVG(id, size = 48, extraClass = '') {
+
+/* Dégradés partagés : déclarés UNE fois dans la page (au lieu d'être recopiés dans
+   chaque icône, ce qui créait des milliers de nœuds et ralentissait Safari). */
+let defsMounted = false;
+function mountDefs() {
+  if (defsMounted || typeof document === 'undefined' || !document.body) return;
+  defsMounted = true;
+  const d = document.createElement('div');
+  d.setAttribute('aria-hidden', 'true');
+  // Pas de display:none : les dégradés d'un SVG masqué ne s'affichent pas partout.
+  d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  d.innerHTML = `<svg width="0" height="0" focusable="false">${DEFS}</svg>`;
+  document.body.appendChild(d);
+}
+
+export function creatureSVG(id, size = 48, extraClass = '', standalone = false) {
   const spec = SPEC[id] || SPEC[`boss:${id}`];
   if (!spec) return '';
   let inner = cache.get(id);
   if (!inner) {
     const boss = id.startsWith('boss:') || id.startsWith('titan:') || id === 'sovereign';
     const ring = boss ? 'url(#cGold)' : '#6b5a4a';
-    inner = `${DEFS}<circle cx="32" cy="32" r="31" fill="${ring}"/><circle cx="32" cy="32" r="28.5" fill="#160d08"/>
+    inner = `<circle cx="32" cy="32" r="31" fill="${ring}"/><circle cx="32" cy="32" r="28.5" fill="#160d08"/>
       <clipPath id="cClip"><circle cx="32" cy="32" r="27.5"/></clipPath>
       <g clip-path="url(#cClip)"><rect width="64" height="64" fill="url(#${boss ? 'cBgB' : 'cBg'})"/>${boss ? '<circle cx="32" cy="34" r="26" fill="url(#cAura)"/>' : ''}
       <g filter="url(#cDrop)">${spec[0](spec[1])}</g></g><ellipse cx="32" cy="16" rx="19" ry="8" fill="url(#cShine)"/>`;
     cache.set(id, inner);
   }
-  return `<svg class="ico creature ${extraClass}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-hidden="true">${inner}</svg>`;
+  if (!standalone) mountDefs();
+  return `<svg class="ico creature ${extraClass}" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-hidden="true">${standalone ? DEFS : ''}${inner}</svg>`;
 }
 export const hasCreature = (id) => !!(SPEC[id] || SPEC[`boss:${id}`]);
 export function creatureDataURL(id) {
-  const svg = creatureSVG(id, 64).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  const svg = creatureSVG(id, 64, '', true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
