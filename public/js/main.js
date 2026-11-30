@@ -194,7 +194,8 @@ async function enterGame(player) {
 function applyPlatformUI() {
   document.body.classList.toggle('cg', platform.enabled);
   const chatBtn = document.querySelector('#nav [data-view="chat"]');
-  if (chatBtn) chatBtn.hidden = !!platform.settings.disableChat;
+  if (chatBtn && platform.settings.disableChat) chatBtn.hidden = true;
+  if (store.game) applyNavUnlocks(store.game);
   const admin = ['jercat'].includes(String(store.player?.username || '').toLowerCase());
   const statsBtn = document.querySelector('#nav [data-view="stats"]');
   if (statsBtn) statsBtn.hidden = !admin;
@@ -252,6 +253,50 @@ function renderObjective(g) {
   el.classList.toggle('ready', !!ready);
 }
 
+/**
+ * Interface débutant : au départ, seuls Royaume, Aventure, Carte, Quêtes et
+ * Inventaire sont visibles ; les autres menus apparaissent avec la progression
+ * (un message et une pastille « nouveau » les signalent).
+ */
+const NAV_UNLOCK = {
+  army: (g) => g.onboarding?.done || (g.stats?.battlesWon || 0) > 0,
+  reports: (g) => g.onboarding?.done,
+  research: (g) => g.level >= 4 || (g.buildings.academy || 0) > 0,
+  market: (g) => g.level >= 3 || (g.buildings.market || 0) > 0,
+  achievements: (g) => g.level >= 3,
+  exploration: (g) => g.level >= 3,
+  chronicle: (g) => g.level >= 3,
+  ranking: (g) => g.level >= 3,
+  alliance: (g) => g.level >= (g.unlocks?.alliance || 3),
+  chat: (g) => g.level >= (g.unlocks?.alliance || 3),
+  world: (g) => g.level >= (g.unlocks?.titan || 5),
+};
+let navSeen = null;
+function applyNavUnlocks(g) {
+  if (!navSeen) { try { navSeen = new Set(JSON.parse(localStorage.getItem('ardenval_nav') || '[]')); } catch { navSeen = new Set(); } }
+  const fresh = [];
+  let extras = 0;
+  for (const b of document.querySelectorAll('#nav button[data-view]')) {
+    const v = b.dataset.view;
+    if (v === 'stats') { if (!b.hidden && b.classList.contains('nav-extra')) extras++; continue; }
+    if (v === 'chat' && platform.settings.disableChat) { b.hidden = true; continue; }
+    const rule = NAV_UNLOCK[v];
+    const open = !rule || !!rule(g);
+    b.hidden = !open;
+    if (open && b.classList.contains('nav-extra')) extras++;
+    if (open && rule && !navSeen.has(v)) { navSeen.add(v); fresh.push(b); }
+  }
+  const more = document.getElementById('nav-more');
+  if (more) more.style.visibility = extras ? '' : 'hidden';
+  if (fresh.length) {
+    try { localStorage.setItem('ardenval_nav', JSON.stringify([...navSeen])); } catch { /* ignoré */ }
+    // Pas d'annonce au tout premier chargement d'un royaume déjà avancé.
+    if (navAnnounce) for (const b of fresh) { b.classList.add('nav-new'); toast('success', '🔓 Nouveau menu', `${b.querySelector('span').textContent} ${b.querySelector('b').textContent} est maintenant disponible.`); }
+  }
+  navAnnounce = true;
+}
+let navAnnounce = false;
+
 /** En-tête, bandeaux, pastille de quête. */
 function renderChrome() {
   const g = store.game;
@@ -264,6 +309,7 @@ function renderChrome() {
   document.querySelector('.topbar')?.style.setProperty('--banner', bn ? bn.color : 'transparent');
   updateDecreeButton(g.onboarding && !g.onboarding.done ? null : g);
   renderObjective(g);
+  applyNavUnlocks(g);
   $('#player-name').textContent = store.player?.username || '';
   $('#score').textContent = fmt(g.score);
   $('#lvl').textContent = g.level;
@@ -361,6 +407,7 @@ function renderView() {
 
 /** Change d'onglet. */
 function navigate(view, initial = false) {
+  document.querySelector(`#nav [data-view="${view}"]`)?.classList.remove('nav-new');
   if (!VIEWS[view]) view = 'kingdom';
   store.view = view;
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
@@ -737,7 +784,7 @@ function levelUpModal() {
 /** Menu « Plus » de la barre de navigation mobile. */
 function openMoreMenu() {
   const items = [...document.querySelectorAll('#nav button[data-view].nav-extra')].filter((b) => !b.hidden);
-  openModal(`<h2>☰ Menu</h2><div class="more-grid">${items.map((b) => `<button class="more-item" data-go="${b.dataset.view}">${b.innerHTML}</button>`).join('')}</div>`, (root) => {
+  openModal(`<h2>☰ Menu</h2><div class="more-grid">${items.map((b) => `<button class="more-item ${b.classList.contains('nav-new') ? 'nav-new' : ''}" data-go="${b.dataset.view}">${b.innerHTML}</button>`).join('')}</div>`, (root) => {
     root.querySelectorAll('[data-go]').forEach((x) => x.addEventListener('click', () => { closeModal(); navigate(x.dataset.go); }));
   });
 }
