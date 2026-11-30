@@ -30,6 +30,7 @@ import { tickWarbands } from './warbands.js';
 import { getSecrets } from './secrets.js';
 import { ensureOnboarding, tickLogin, rememberDefeat } from './retention.js';
 import { tickExploration, beforeExplore, afterExplore } from './exploration.js';
+import { tickRoyal } from './royal.js';
 
 /* -------------------------------------------------------------------------- */
 /*  Création et migration                                                      */
@@ -204,6 +205,7 @@ export function update(state, now, ctx, playerId) {
   respawnCamps(state, now);
   tickWarbands(state, now, ctx);
   tickExploration(state, now, ctx);
+  tickRoyal(state, now, ctx);
   // Statistiques des hauts faits
   state.stats.maxGold = Math.max(state.stats.maxGold || 0, Math.floor(state.resources.gold));
   const season = seasonOf(now);

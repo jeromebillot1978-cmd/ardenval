@@ -11,6 +11,7 @@ import * as heroes from '../services/heroes.js';
 import { startResearch, cancelResearch } from '../services/research.js';
 import * as retention from '../services/retention.js';
 import * as explo from '../services/exploration.js';
+import * as royal from '../services/royal.js';
 import { track } from '../services/analytics.js';
 import { marketView, tradeMarket } from '../services/market.js';
 import { hashString } from '../utils/rng.js';
@@ -65,6 +66,10 @@ router.post('/explo/landmark', act((s, b, ctx, now) => explo.landmarkAction(s, N
 router.post('/explo/region-boss', act((s, b, ctx, now) => explo.attackRegionBoss(s, String(b.region), b.payload || {}, now, ctx)));
 router.post('/explo/daily-boss', act((s, b, ctx, now) => explo.attackDailyBoss(s, b.payload || {}, now, ctx)));
 router.post('/explo/treasure', act((s, b, ctx, now) => explo.collectTreasure(s, Number(b.x), Number(b.y), now, ctx)));
+// Événements du Royaume (décisions, emblème, bannière)
+router.post('/royal/decide', act((s, b, ctx, now) => royal.decide(s, String(b.uid), Number(b.choice), b.payload || {}, now, ctx)));
+router.post('/royal/emblem', act((s, b, ctx, now) => royal.setEmblem(s, b.id ? String(b.id) : null, now)));
+router.post('/royal/banner', act((s, b, ctx, now) => royal.setBanner(s, b.id ? String(b.id) : null, now)));
 router.post('/secret', act((s, b, ctx, now) => engine.discoverSecret(s, Number(b.x), Number(b.y), now, ctx)));
 router.post('/citadel', act((s, b, ctx, now) => engine.attackCitadel(s, b.payload || {}, now, ctx)));
 

@@ -44,6 +44,8 @@ import * as alliance from './views/alliance.js';
 import * as chat from './views/chat.js';
 import * as chronicle from './views/chronicle.js';
 import * as exploration from './views/exploration.js';
+import { openDecree, updateDecreeButton } from './royalEvents.js';
+import { EMBLEMS, COSMETICS } from '/shared/content/kingdomEvents.js';
 
 const VIEWS = { kingdom, adventure, hero, army, research, map, world, alliance, chat, quests, market, reports, achievements, chronicle, exploration, ranking, stats };
 /** Vues qui ne se redessinent pas à chaque synchronisation (données chargées à part). */
@@ -233,6 +235,13 @@ store.subscribe(() => {
 function renderChrome() {
   const g = store.game;
   $('#kingdom-name').textContent = g.name;
+  // Emblème et bannière débloqués par les événements du royaume
+  const em = g.royal?.emblem && EMBLEMS[g.royal.emblem];
+  $('#kingdom-emblem').hidden = !em;
+  if (em) { $('#kingdom-emblem').textContent = em.icon; $('#kingdom-emblem').title = em.name; }
+  const bn = g.royal?.banner && COSMETICS[g.royal.banner];
+  document.querySelector('.topbar')?.style.setProperty('--banner', bn ? bn.color : 'transparent');
+  updateDecreeButton(g.onboarding && !g.onboarding.done ? null : g);
   $('#player-name').textContent = store.player?.username || '';
   $('#score').textContent = fmt(g.score);
   $('#lvl').textContent = g.level;
@@ -593,6 +602,7 @@ function bindGlobal() {
   $('#drawer-close').addEventListener('click', () => { $('#drawer').hidden = true; });
   $('#btn-menu').addEventListener('click', openAccount);
   $('#btn-help').addEventListener('click', runTutorial);
+  $('#decree-btn').addEventListener('click', () => openDecree(ctx));
   $('#modal-close').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
   document.addEventListener('keydown', (e) => {

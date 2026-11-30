@@ -7,6 +7,7 @@
  *  l'autorité ; le navigateur s'en sert pour l'affichage.
  * ============================================================================
  */
+import { reputationTier, SPECIAL_BUILDINGS } from './content/kingdomEvents.js';
 import {
   RESOURCES, BUILDINGS, UNITS, UNIT_UPGRADE, HERO, RELICS, GAME, TERRAINS, ENEMIES, RESEARCH,
   TALENTS, HERO_CLASSES, SKILLS, ARTEFACTS, SEASONS, WORLD_EVENTS,
@@ -110,6 +111,11 @@ export function bonuses(state, now = Date.now()) {
   add(SEASONS[seasonOf(now)].mods);
   add(worldEventOf(now).mods);
   add(state.allianceBonus);
+  // Réputation royale et bâtiments spéciaux (événements du royaume)
+  if (state.royal) {
+    add(reputationTier(state.royal.rep || 0).mods);
+    for (const id of state.royal.buildings || []) add(SPECIAL_BUILDINGS[id]?.mods);
+  }
   return b;
 }
 

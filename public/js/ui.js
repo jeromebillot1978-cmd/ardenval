@@ -63,6 +63,7 @@ export function toast(type, title, message = '', ms = 4500) {
 let onCloseCb = null;
 export function openModal(html, onMount, onClose) {
   const modal = document.getElementById('modal');
+  modal.querySelector('.modal-card')?.classList.remove('modal-parchment');
   document.getElementById('modal-body').innerHTML = html;
   modal.hidden = false;
   onCloseCb = onClose || null;

@@ -309,6 +309,15 @@ export const ACHIEVEMENTS = [
   { id: 'a_treasure30', title: 'Nez pour l’or',       desc: 'Trouver 30 trésors du jour.',     icon: '💰', stat: 'dailyTreasures',     value: 30,  reward: { gold: 6000 } },
   { id: 'a_legendplace', title: 'Entré dans la légende', desc: 'Accomplir un lieu légendaire.', icon: '🌟', stat: 'legendaryLandmarks', value: 1,   reward: { crystal: 500 } },
   { id: 'a_secretev',  title: 'Témoin de l’impossible', desc: 'Vivre une rencontre secrète.',  icon: '🦄', stat: 'secretEvents',       value: 1,   reward: { crystal: 120 } },
+  { id: 'a_decide10',  title: 'Le roi a parlé',       desc: 'Prendre 10 décisions royales.',   icon: '📜', stat: 'royalDecisions',     value: 10,  reward: { gold: 1000 } },
+  { id: 'a_decide100', title: 'Souverain avisé',      desc: 'Prendre 100 décisions royales.',  icon: '⚖️', stat: 'royalDecisions',     value: 100, reward: { crystal: 400 } },
+  { id: 'a_chain1',    title: 'Conteur',              desc: 'Achever une histoire en chapitres.', icon: '📖', stat: 'chainsCompleted', value: 1,   reward: { crystal: 80 } },
+  { id: 'a_chain5',    title: 'Le royaume des légendes', desc: 'Achever 5 histoires en chapitres.', icon: '📚', stat: 'chainsCompleted', value: 5, reward: { crystal: 500 } },
+  { id: 'a_consequence', title: 'Le temps révèle tout', desc: 'Vivre 5 conséquences cachées.', icon: '🔮', stat: 'royalConsequences', value: 5,   reward: { gold: 2000 } },
+  { id: 'a_legendev',  title: 'Instant de légende',   desc: 'Vivre un événement légendaire.',  icon: '🌟', stat: 'legendaryEvents',    value: 1,   reward: { crystal: 300 } },
+  { id: 'a_replegend', title: 'Roi de légende',       desc: 'Atteindre la réputation Légendaire.', icon: '🌟', stat: 'repLegendary',   value: 1,   reward: { crystal: 500 } },
+  { id: 'a_reptyrant', title: 'Main de fer',          desc: 'Être considéré comme Tyrannique.', icon: '⛓️', stat: 'repTyrant',         value: 1,   reward: { gold: 5000 } },
+  { id: 'a_special3',  title: 'Merveilles du royaume', desc: 'Bâtir 3 bâtiments spéciaux.',    icon: '🏛️', stat: 'specialBuildings',   value: 3,   reward: { crystal: 250 } },
   { id: 'a_citadel',   title: 'Fin des brumes',       desc: 'Vaincre le Souverain des Brumes.', icon: '🌫️', stat: 'citadelWins',      value: 1,   reward: { gold: 1000000, crystal: 5000 } },
 ];
 

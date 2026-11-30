@@ -75,7 +75,7 @@
       <div class="brand">
         <span class="brand-icon">🏰</span>
         <div>
-          <div class="kingdom-name" id="kingdom-name">—</div>
+          <div class="kingdom-name"><span class="kingdom-emblem" id="kingdom-emblem" hidden></span><span id="kingdom-name">—</span></div>
           <div class="kingdom-sub"><span class="lvl-chip">Niv. <b id="lvl">1</b></span> <span id="player-name"></span> · Score <b id="score">0</b></div>
           <div class="xp" title="Expérience"><i id="xpbar"></i><span id="xptext"></span></div>
         </div>
@@ -143,6 +143,7 @@
   </div>
 
   <!-- Notifications éphémères -->
+  <button id="decree-btn" class="decree-btn" hidden aria-label="Décisions royales en attente">📜<b>1</b></button>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <!-- Écran de chargement -->
