@@ -145,6 +145,12 @@ export function tr(text, depth = 0) {
       const t = pieces.map((x, i) => (i % 2 ? x : tr(x, depth + 1)));
       if (t.some((x, i) => x !== pieces[i])) out = t.join('');
     }
+    // Libellé suivi de deux-points (« Marchand ambulant : ») : on traduit le libellé.
+    if (out === undefined && /\S\s?:$/.test(s)) {
+      const lab = s.replace(/\s?:$/, '');
+      const t = tr(lab, depth);
+      if (t !== lab) out = t + ':';
+    }
     // Ponctuation finale en trop (« … ».) : on traduit sans elle.
     if (out === undefined && /[^.][.!]$/.test(s)) {
       const t = tr(s.slice(0, -1), depth);

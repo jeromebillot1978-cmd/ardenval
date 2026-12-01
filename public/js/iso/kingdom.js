@@ -664,7 +664,8 @@ function frame(ts) {
   if (!running) return;
   if (!cv.isConnected) { running = false; return; }
   requestAnimationFrame(frame);
-  if (document.hidden || !onScreen || ts - lastFrame < perf.interval - 2) return;
+  // Masqué par le mode action ou hors écran : aucun dessin (économie de batterie et d'images/s).
+  if (document.hidden || !onScreen || document.body.classList.contains('action-open') || ts - lastFrame < perf.interval - 2) return;
   const dt = Math.min(100, ts - (lastFrame || ts));
   lastFrame = ts;
   const t0 = performance.now();

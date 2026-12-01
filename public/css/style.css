@@ -471,6 +471,10 @@ input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb
    Mode action (plateforme gothique)
    ========================================================================== */
 body.action-open { overflow: hidden; }
+/* Mode action plein écran : le jeu de gestion derrière n'est plus dessiné
+   (animations, brume, vue isométrique) — gain d'images/s sur mobile. */
+body.action-open #game-screen, body.action-open #decree-btn, body.action-open .mist-layer, body.action-open #mist { visibility: hidden; }
+body.action-open #game-screen * { animation-play-state: paused !important; }
 .action-overlay {
   position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
   background: radial-gradient(ellipse at center, #1c1028, #07040c 75%); padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom));
