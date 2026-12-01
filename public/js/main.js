@@ -19,7 +19,7 @@ import { startTutorial } from './tutorial.js';
 import { sound, say } from './audio/ambient.js';
 import { isoEnv } from './iso/kingdom.js';
 import { platform } from './platform/crazygames.js';
-import { watchAd, dailyModal, rewardReveal, trackClient, adButton, SESSION } from './rewards.js';
+import { watchAd, dailyModal, rewardReveal, trackClient, adButton, removeAdButtons, SESSION } from './rewards.js';
 import { initOnboarding, updateOnboarding } from './onboarding.js';
 import * as stats from './views/stats.js';
 import { showBattle } from './views/map.js';
@@ -773,6 +773,8 @@ async function boot() {
   if (platform.settings.muteAudio) sound.duck(true); // son coupé par CrazyGames dès l'arrivée
   apiFlags.chatDisabled = !!platform.settings.disableChat;
   platform.on('chat', () => applyPlatformUI());
+  // CrazyGames a désactivé les pubs (Basic Launch…) : plus aucun bouton vidéo visible.
+  platform.on('ads', () => { removeAdButtons(); if (store.game) ctx.rerender(); });
   // Connexion à CrazyGames en cours de partie : on relie le royaume au compte.
   platform.on('auth', async (user) => { if (user && store.player && !store.player.platform) { stopGame(); await crazyAuth(); } });
   if (platform.enabled && await crazyAuth()) return;

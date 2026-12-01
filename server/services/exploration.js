@@ -649,7 +649,7 @@ export function landmarkAction(state, x, y, action, payload, now, ctx) {
 export function beforeExplore(state, now) {
   const e = ensureExploration(state, now);
   tickScouts(e, now);
-  assert(e.scouts >= 1, `Vos éclaireurs se reposent : 1 éclaireur revient toutes les ${Math.round(SCOUTS.regenSeconds / 60)} min (ou regardez une vidéo).`);
+  assert(e.scouts >= 1, `Vos éclaireurs se reposent : 1 éclaireur revient toutes les ${Math.round(SCOUTS.regenSeconds / 60)} min.`);
   e.scouts -= 1;
 }
 

@@ -24,6 +24,20 @@ export function adButton(g, kind, label = AD_LABELS[kind], extra = '', cls = 'bt
   return `<button class="btn ${cls}" data-ad="${kind}" ${extra}>📺 ${label} <small>(${g.ads.left[kind]})</small></button>`;
 }
 
+/** Message affiché selon le code d'erreur officiel du SDK CrazyGames. */
+const AD_ERRORS = {
+  adblock: 'Un bloqueur de publicité empêche la vidéo. Désactivez-le puis réessayez : rien n’est perdu.',
+  unfilled: 'Aucune vidéo n’est disponible pour le moment. Réessayez dans quelques minutes : rien n’est perdu.',
+  adCooldown: 'Une vidéo vient d’être proposée. Réessayez dans quelques minutes : rien n’est perdu.',
+  adsDisabled: 'Les vidéos récompensées ne sont pas disponibles pour le moment. Rien n’est perdu.',
+  other: 'La vidéo n’a pas pu être affichée. Réessayez plus tard : rien n’est perdu.',
+};
+
+/** Retire immédiatement de l'écran tout bouton ou tuile vidéo (pubs désactivées par CrazyGames). */
+export function removeAdButtons() {
+  document.querySelectorAll('[data-ad]').forEach((el) => el.remove());
+}
+
 let watching = false;
 /** Lance une publicité récompensée puis réclame la récompense côté serveur. */
 export async function watchAd(ctx, kind, body = {}) {
@@ -33,13 +47,17 @@ export async function watchAd(ctx, kind, body = {}) {
   try {
     const ok = await platform.rewarded({ onStart: () => sound.duck(true), onEnd: () => sound.duck(false) });
     if (!ok) {
+      // Échec : aucune récompense, rien n'est consommé (le serveur ne compte que les vidéos vues), message clair.
       trackClient('ad_error', kind);
-      toast('warning', 'Vidéo indisponible', 'Aucune publicité n’a pu être affichée (bloqueur de publicité ?). Réessayez plus tard : rien n’est perdu.');
+      toast('warning', 'Vidéo indisponible', AD_ERRORS[platform.lastAdError] || AD_ERRORS.other);
       return null;
     }
     const out = await ctx.act('/game/ad-reward', { kind, ...body });
     if (out) platform.happytime();
     return out;
+  } catch {
+    toast('warning', 'Vidéo indisponible', AD_ERRORS.other);
+    return null;
   } finally { watching = false; }
 }
 

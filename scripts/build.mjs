@@ -24,6 +24,9 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const target = process.argv[2] === 'crazygames' ? 'crazygames' : 'web';
 const out = path.join(root, 'dist', target);
 const API = process.env.ARDENVAL_API || 'https://ardenval.jercat.fr';
+// Vidéos récompensées : coupées par défaut (Basic Launch : CrazyGames désactive les pubs
+// et refuse les boutons vidéo sans effet). Full Launch : ARDENVAL_REWARDED=1 npm run build:crazygames
+const REWARDED = process.env.ARDENVAL_REWARDED === '1';
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -61,7 +64,7 @@ if (target === 'crazygames') {
     .replace(/\s*<link rel="canonical"[^>]*>/, '')
     .replace(/\s*<meta (property|name)="(og|twitter):[^>]*>/g, '')
     .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '')
-    .replace('</head>', `  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n  <script>window.ARDENVAL_API = ${JSON.stringify(API)};</script>\n</head>`);
+    .replace('</head>', `  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>\n  <script>window.ARDENVAL_API = ${JSON.stringify(API)}; window.ARDENVAL_REWARDED = ${REWARDED};</script>\n</head>`);
 } else {
   fs.copyFileSync(path.join(root, 'public/og-image.jpg'), path.join(out, 'og-image.jpg'));
 }

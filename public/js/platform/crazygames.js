@@ -8,7 +8,8 @@
  *    happytime() lors des moments de joie (succès, niveau, coffre, victoire).
  *  • ad.requestAd('rewarded') UNIQUEMENT, toujours à l'initiative du joueur ;
  *    son coupé et jeu en pause pendant la vidéo ; adError (bloqueur de pub,
- *    pas de publicité disponible) → aucune récompense, message clair.
+ *    pas de publicité disponible) → aucune récompense, message clair, nouvel
+ *    essai possible ; 'adsDisabled' (Basic Launch…) → boutons vidéo masqués.
  *  • user : connexion automatique au compte CrazyGames, liaison de la partie
  *    invitée, pseudo et avatar CrazyGames ; écoute des connexions en cours de jeu.
  *  • settings : muteAudio, disableChat.
@@ -21,12 +22,26 @@
 const SDK = () => window.CrazyGames?.SDK;
 let env = 'disabled';
 let playing = false;
-const listeners = { mute: [], chat: [], auth: [] };
+const listeners = { mute: [], chat: [], auth: [], ads: [] };
+/**
+ * Vidéos récompensées coupées par CrazyGames pour cette session.
+ *  • window.ARDENVAL_REWARDED === false : build « Basic Launch » (CrazyGames
+ *    désactive toutes les pubs et exige qu'aucun bouton vidéo sans effet ne
+ *    soit visible — https://docs.crazygames.com/requirements/ads/).
+ *  • code d'erreur officiel 'adsDisabled' renvoyé par requestAd (Basic Launch,
+ *    mode Kids, hors ligne…) : filet de sécurité si le build est mal réglé.
+ * Les autres échecs (bloqueur, pas de pub disponible, délai) ne masquent rien :
+ * le joueur voit un message clair et peut réessayer plus tard.
+ */
+let rewardedOff = typeof window !== 'undefined' && window.ARDENVAL_REWARDED === false;
 
 export const platform = {
   get enabled() { return env === 'crazygames' || env === 'local'; },
   get env() { return env; },
-  get adsAvailable() { return this.enabled; },
+  /** Vrai si les boutons vidéo peuvent être proposés (SDK actif et pubs non désactivées par CrazyGames). */
+  get adsAvailable() { return this.enabled && !rewardedOff; },
+  /** Code du dernier échec de vidéo récompensée : 'adblock' | 'unfilled' | 'adCooldown' | 'adsDisabled' | 'other' | 'sdk'. */
+  lastAdError: null,
   // ?disablechat=1 : simule le réglage CrazyGames « disableChat » (tests).
   settings: { muteAudio: false, disableChat: typeof location !== 'undefined' && /[?&]disablechat=1/i.test(location.search) },
 
@@ -138,17 +153,24 @@ export const platform = {
   async showAuthPrompt() { try { return await SDK().user.showAuthPrompt(); } catch { return null; } },
 
   /**
-   * Publicité récompensée. Résout true si la vidéo a été regardée jusqu'au bout.
+   * Publicité récompensée. Résout true si la vidéo a été regardée jusqu'au bout,
+   * false sinon (jamais d'exception) ; la raison est dans platform.lastAdError.
    * hooks.onStart / onEnd : couper le son, mettre en pause.
    */
   rewarded(hooks = {}) {
     return new Promise((resolve) => {
-      if (!this.enabled) { resolve(false); return; }
+      this.lastAdError = null;
+      if (!this.adsAvailable) { this.lastAdError = this.enabled ? 'adsDisabled' : 'sdk'; resolve(false); return; }
       const wasPlaying = playing;
       let done = false;
       const finish = (ok, err) => {
         if (done) return; done = true;
-        hooks.onEnd?.(ok, err);
+        if (!ok) {
+          this.lastAdError = ['adblock', 'unfilled', 'adCooldown', 'adsDisabled'].includes(err) ? err : 'other';
+          // Pubs désactivées par CrazyGames : plus aucun bouton vidéo pour cette session.
+          if (err === 'adsDisabled' && !rewardedOff) { rewardedOff = true; listeners.ads.forEach((f) => { try { f(false); } catch { /* ignoré */ } }); }
+        }
+        try { hooks.onEnd?.(ok, err); } catch { /* ignoré */ }
         if (wasPlaying) this.gameplayStart();
         resolve(ok);
       };
@@ -156,9 +178,9 @@ export const platform = {
         SDK().ad.requestAd('rewarded', {
           adStarted: () => { this.gameplayStop(); hooks.onStart?.(); },
           adFinished: () => finish(true),
-          adError: (e) => finish(false, e?.code || e?.message || String(e || 'erreur')),
+          adError: (e) => finish(false, e?.code || 'other'),
         });
-      } catch (e) { finish(false, e?.message || 'sdk'); }
+      } catch (e) { finish(false, e?.code || 'other'); }
     });
   },
 };

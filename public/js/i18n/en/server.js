@@ -145,7 +145,7 @@ export default {
   'offrande : {*}': 'offering: {*}', 'Victoire — {*}': 'Victory — {*}', 'Les gardiens sont affaiblis : revenez les achever.': 'The guardians are weakened: come back to finish them.', 'Défaite — {*}': 'Defeat — {*}',
   'Ouvrez d’abord l’énigme.': 'Open the riddle first.', 'Réponse invalide.': 'Invalid answer.', '{*} : mauvaise réponse, la porte se referme pour 12 h.': '{*}: wrong answer, the door closes for 12 h.',
   'Mauvaise réponse (c’était « {*} »). Revenez dans 12 h.': 'Wrong answer (it was “{*}”). Come back in 12 h.', 'Action inconnue.': 'Unknown action.',
-  'Vos éclaireurs se reposent : 1 éclaireur revient toutes les {*} min (ou regardez une vidéo).': 'Your scouts are resting: 1 scout returns every {*} min (or watch a video).',
+  'Vos éclaireurs se reposent : 1 éclaireur revient toutes les {*} min.': 'Your scouts are resting: 1 scout returns every {*} min.',
   'Nouvelle région : {*}. {*}': 'New region: {*}. {*}', 'Découverte : {*} ({*}). {*}': 'Discovery: {*} ({*}). {*}', 'Repaire découvert : {*}. {*}': 'Lair discovered: {*}. {*}',
   'Trésor caché déterré : {*}.': 'Hidden treasure dug up: {*}.', '🗝️ Trésor caché !': '🗝️ Hidden treasure!', 'Palier {*} % — {*} : {*}.': 'Milestone {*}% — {*}: {*}.', '🗺️ {*} % de la carte — {*}': '🗺️ {*}% of the map — {*}',
   'Région conquise : {*} ! {*}.': 'Region conquered: {*}! {*}.', 'Les {*} sont entièrement soumises.': 'The {*} are fully subdued.', '🏅 {*} conquise !': '🏅 {*} conquered!',
