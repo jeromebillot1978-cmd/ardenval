@@ -554,3 +554,28 @@ html.lite .objective.ready { animation: none; }
 /* Textes ajoutés par CSS : version française (la page est en anglais par défaut). */
 html[lang="fr"] .nav button.nav-new::after { content: 'NOUVEAU'; }
 html[lang="fr"] .fx-float.crit::before { content: 'CRITIQUE ! '; }
+
+/* -------------------------------------------------------------------------- */
+/*  Téléphone à l'horizontale (toutes largeurs, ex. 844×390, 932×430)          */
+/*  Étape 9 : la carte n'avait que ~100 px utiles sous les barres fixes et la  */
+/*  fiche de case la recouvrait presque entièrement.                          */
+/* -------------------------------------------------------------------------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .topbar { padding: .2rem .6rem; padding-top: max(.2rem, env(safe-area-inset-top)); }
+  .kingdom-sub, .xp { display: none; }
+  .icon-btn { width: 32px; height: 32px; }
+  .resbar { top: var(--top-h, 42px); gap: .25rem; padding: .2rem .5rem; }
+  .res-sub { display: none; }
+  .res-icon svg { width: 20px; height: 20px; }
+  .res-val { font-size: .75rem; }
+  .objective { position: static; box-shadow: none; }
+  .section-head p { display: none; }
+  .world { height: calc(100vh - 96px); min-height: 220px; }
+  /* Fiche de case : panneau étroit sur la droite, la carte reste visible. */
+  .map-sheet { position: fixed; left: auto; right: max(8px, env(safe-area-inset-right)); width: min(340px, 46vw); bottom: 8px; padding: .4rem .55rem; z-index: 40; margin: 0; }
+  .map-sheet .sheet-title { font-size: .85rem; margin-bottom: .3rem; }
+  .map-sheet .sheet-actions .btn { min-height: 36px; font-size: .82rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 780px) {
+  .map-sheet { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+}
