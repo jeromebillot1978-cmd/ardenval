@@ -426,6 +426,9 @@ function select(t) {
 
 function bindCanvas() {
   canvas.addEventListener('pointerdown', (e) => {
+    // Premier doigt d'un nouveau geste : on oublie un éventuel pointeur resté
+    // bloqué (sinon le toucher suivant serait pris pour un pincement).
+    if (e.isPrimary) { pointers.clear(); drag = null; }
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
@@ -433,6 +436,14 @@ function bindCanvas() {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!pointers.has(e.pointerId)) return;
+    // Saut brutal (fin de toucher perdue, nouveau doigt ailleurs) : c'est un
+    // nouveau geste, pas un glissement — la carte ne doit pas sauter.
+    const last = pointers.get(e.pointerId);
+    if (Math.hypot(e.clientX - last.x, e.clientY - last.y) > 120) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (drag?.pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -451,9 +462,15 @@ function bindCanvas() {
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); drag = null; });
+  // Fin de toucher reçue hors de la carte : le pointeur ne doit pas rester « appuyé ».
+  window.addEventListener('pointerup', (e) => { if (e.target !== canvas && pointers.has(e.pointerId)) { pointers.delete(e.pointerId); if (!pointers.size) drag = null; } });
+  canvas.addEventListener('lostpointercapture', (e) => { if (pointers.has(e.pointerId)) { pointers.delete(e.pointerId); if (!pointers.size) drag = null; } });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
   mini.addEventListener('click', (e) => {
     const r = mini.getBoundingClientRect();
+    // Sur mobile, un toucher posé juste à côté peut être « attiré » vers la mini-carte
+    // (ajustement tactile de Safari) : on l'ignore pour ne pas faire sauter la carte au bord.
+    if (e.clientX < r.left + 2 || e.clientX > r.right - 2 || e.clientY < r.top + 2 || e.clientY > r.bottom - 2) return;
     cam.x = ((e.clientX - r.left) / r.width) * N();
     cam.y = ((e.clientY - r.top) / r.height) * N();
     clampCam(); draw();
