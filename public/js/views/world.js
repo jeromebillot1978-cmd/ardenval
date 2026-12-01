@@ -10,6 +10,7 @@ import { showBattle } from './map.js';
 import { adButton } from '../rewards.js';
 import { creatureSVG } from '../art/index.js';
 import { ABILITIES } from '/shared/content/enemies.js';
+import { cleanName } from '/shared/profanity.js';
 
 let data = null;
 const bonusText = (b) => Object.entries(b).map(([k, v]) => {
@@ -60,7 +61,7 @@ export function render(g) {
       <h3>🏴 Guerre entre royaumes</h3>
       <p class="muted">Attaquez un royaume de force comparable (de la moitié au double de votre score). Butin : 10 % des réserves au-delà de la part protégée (20 % en guerre d’alliance). La cible reçoit 1 h de bouclier. Attaquer retire votre propre bouclier. ${g.pvp.shieldFor ? `<br>🛡️ <b>Votre bouclier : ${formatDuration(g.pvp.shieldFor)}</b>` : ''}</p>
       ${g.level < g.unlocks.pvp ? `<p class="muted">Niveau ${g.unlocks.pvp} requis.</p>` : data.targets.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Royaume</th><th>Alliance</th><th class="num">Score</th><th></th></tr></thead><tbody>
-        ${data.targets.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.isBot ? ' 🤖' : ''}${x.war ? ' <span class="tag-war">GUERRE</span>' : ''}</td><td>${x.tag ? `[${esc(x.tag)}]` : '—'}</td><td class="num">${fmt(x.score)}</td>
+        ${data.targets.map((x) => `<tr><td><b>${esc(cleanName(x.name))}</b>${x.isBot ? ' 🤖' : ''}${x.war ? ' <span class="tag-war">GUERRE</span>' : ''}</td><td>${x.tag ? `[${esc(x.tag)}]` : '—'}</td><td class="num">${fmt(x.score)}</td>
         <td><button class="btn btn-sm btn-danger" data-action="pvp" data-id="${x.playerId}" data-name="${esc(x.name)}">Attaquer</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aucune cible à votre mesure pour le moment.</p>'}
     </section>
 

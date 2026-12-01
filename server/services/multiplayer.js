@@ -9,7 +9,7 @@
  *  `deliveries`, appliquée à son prochain chargement.
  * ============================================================================
  */
-import { censor, assertCleanName } from '../utils/profanity.js';
+import { censor, cleanName, assertCleanName } from '../utils/profanity.js';
 import { RESOURCES, RESOURCE_INFO, RARITIES, GAME } from '../../public/shared/gameData.js';
 import { canAfford } from '../../public/shared/rules.js';
 import * as repo from '../repo.js';
@@ -172,7 +172,7 @@ export async function answerRequest(db, playerId, body, now) {
 export async function updateSettings(db, playerId, body) {
   const m = await myMembership(db, playerId);
   assert(m.rank === 'leader', 'Seul le chef peut modifier l’alliance.');
-  await repo.updateAlliance(db, m.alliance_id, String(body.description || '').trim().slice(0, 400), !!body.open);
+  await repo.updateAlliance(db, m.alliance_id, censor(String(body.description || '').trim().slice(0, 400)), !!body.open);
 }
 
 export const RELATIONS = { war: 'Guerre', nap: 'Pacte de non-agression', ally: 'Alliance', neutral: 'Neutre' };
@@ -250,7 +250,8 @@ export async function postChat(db, playerId, state, body, now) {
 export async function readChat(db, playerId, channelName, after) {
   const channel = await chatChannel(db, playerId, channelName);
   const rows = await repo.chatAfter(db, channel, Math.max(0, Number(after) || 0));
-  return rows.reverse().map((r) => ({ id: r.id, author: r.author, text: r.text, at: r.created_at, me: r.player_id === playerId }));
+  // Filtré aussi à la lecture : anciens messages, noms d'auteurs, listes de mots mises à jour.
+  return rows.reverse().map((r) => ({ id: r.id, author: r.author.startsWith('📯') ? r.author : cleanName(r.author), text: censor(r.text), at: r.created_at, me: r.player_id === playerId }));
 }
 
 /* -------------------------------------------------------------------------- */

@@ -39,7 +39,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? 
  * Authorization), sans cookie : autoriser toutes les origines est sans risque.
  */
 app.use('/api', (req, res, next) => {
-  res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Chat-Disabled', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });

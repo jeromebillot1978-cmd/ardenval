@@ -12,7 +12,7 @@
 import { RESOURCES, RESOURCE_INFO, ENEMIES, BUILDINGS } from '/shared/gameData.js';
 const BUILDING_NAMES = () => Object.fromEntries(Object.entries(BUILDINGS).map(([k, b]) => [k, b.name]));
 import { formatDuration, canAfford } from '/shared/rules.js';
-import { auth, get, post } from './api.js';
+import { auth, get, post, apiFlags } from './api.js';
 import { store } from './store.js';
 import { esc, fmt, short, rate, toast, openModal, closeModal, confirmBox } from './ui.js';
 import { startTutorial } from './tutorial.js';
@@ -194,8 +194,13 @@ async function enterGame(player) {
 /** Adapte l'interface à la plateforme (CrazyGames : pas de connexion externe, préférences). */
 function applyPlatformUI() {
   document.body.classList.toggle('cg', platform.enabled);
+  // Chat coupé par la plateforme (CrazyGames « disableChat ») : bouton caché,
+  // plus aucun message lu ni envoyé (le serveur est prévenu par un en-tête),
+  // descriptions d'alliance écrites par les joueurs masquées.
+  apiFlags.chatDisabled = !!platform.settings.disableChat;
   const chatBtn = document.querySelector('#nav [data-view="chat"]');
-  if (chatBtn && platform.settings.disableChat) chatBtn.hidden = true;
+  if (chatBtn && apiFlags.chatDisabled) chatBtn.hidden = true;
+  if (apiFlags.chatDisabled && store.view === 'chat' && store.game) navigate('kingdom');
   if (store.game) applyNavUnlocks(store.game);
   const admin = ['jercat'].includes(String(store.player?.username || '').toLowerCase());
   const statsBtn = document.querySelector('#nav [data-view="stats"]');
@@ -766,6 +771,7 @@ async function boot() {
   installTranslator();
   platform.on('mute', (m) => sound.duck(m));
   if (platform.settings.muteAudio) sound.duck(true); // son coupé par CrazyGames dès l'arrivée
+  apiFlags.chatDisabled = !!platform.settings.disableChat;
   platform.on('chat', () => applyPlatformUI());
   // Connexion à CrazyGames en cours de partie : on relie le royaume au compte.
   platform.on('auth', async (user) => { if (user && store.player && !store.player.platform) { stopGame(); await crazyAuth(); } });

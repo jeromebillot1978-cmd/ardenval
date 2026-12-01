@@ -13,6 +13,7 @@ import * as cq from '../services/conquest.js';
 import * as repo from '../repo.js';
 import { tx } from '../db.js';
 import { ah } from '../utils/async.js';
+import { scrubUGC } from '../utils/profanity.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -23,9 +24,9 @@ const act = (fn) => ah(async (req, res) => {
 /* ------------------------------- Alliances ------------------------------- */
 router.get('/alliances', ah(async (req, res) => {
   const rows = await tx((db) => repo.allianceList(db, 50));
-  res.json({ alliances: rows.map((a, i) => ({ rank: i + 1, id: a.id, name: a.name, tag: a.tag, description: a.description, open: !!a.open, members: Number(a.members), score: Number(a.score) })) });
+  res.json(scrubUGC({ alliances: rows.map((a, i) => ({ rank: i + 1, id: a.id, name: a.name, tag: a.tag, description: a.description, open: !!a.open, members: Number(a.members), score: Number(a.score) })) }));
 }));
-router.get('/alliance', ah(async (req, res) => res.json({ alliance: await tx((db) => mp.allianceDetails(db, req.player.id)) })));
+router.get('/alliance', ah(async (req, res) => res.json(scrubUGC({ alliance: await tx((db) => mp.allianceDetails(db, req.player.id)) }))));
 router.post('/alliance/create', act((db, pid, s, b, now, ctx) => mp.createAlliance(db, pid, s, b, now, ctx)));
 router.post('/alliance/join', act((db, pid, s, b, now, ctx) => mp.joinAlliance(db, pid, s, Number(b.id), now, ctx)));
 router.post('/alliance/leave', act((db, pid, s, b, now, ctx) => mp.leaveAlliance(db, pid, s, now, ctx)));
@@ -36,23 +37,27 @@ router.post('/alliance/diplomacy', act((db, pid, s, b, now) => mp.setDiplomacy(d
 router.post('/alliance/donate', act((db, pid, s, b, now, ctx) => mp.donate(db, pid, s, b, now, ctx)));
 
 /* --------------------------------- Chat ---------------------------------- */
+// Chat désactivé par la plateforme (CrazyGames « disableChat ») : le
+// navigateur envoie l'en-tête X-Chat-Disabled ; rien n'est lu ni publié.
+const chatOff = (req) => req.get('X-Chat-Disabled') === '1';
 router.get('/chat', ah(async (req, res) => {
+  if (chatOff(req)) return res.json({ messages: [], disabled: true });
   const messages = await tx((db) => mp.readChat(db, req.player.id, String(req.query.channel || 'world'), req.query.after));
   res.json({ messages });
 }));
-router.post('/chat', act((db, pid, s, b, now) => mp.postChat(db, pid, s, b, now)));
+router.post('/chat', (req, res, next) => (chatOff(req) ? res.status(403).json({ error: 'Le chat est désactivé.' }) : next()), act((db, pid, s, b, now) => mp.postChat(db, pid, s, b, now)));
 
 /* ---------------------------- Hôtel des ventes --------------------------- */
-router.get('/auctions', ah(async (req, res) => res.json({ auctions: await tx((db) => mp.auctionsView(db, req.player.id, Date.now())) })));
+router.get('/auctions', ah(async (req, res) => res.json(scrubUGC({ auctions: await tx((db) => mp.auctionsView(db, req.player.id, Date.now())) }))));
 router.post('/auction/list', act((db, pid, s, b, now, ctx) => mp.listAuction(db, pid, s, b, now, ctx)));
 router.post('/auction/buy', act((db, pid, s, b, now, ctx) => mp.buyAuction(db, pid, s, b.id, now, ctx)));
 router.post('/auction/cancel', act((db, pid, s, b, now) => mp.cancelAuction(db, pid, b.id, now)));
 
 /* -------------------------------- Conquête ------------------------------- */
 router.get('/overview', act(async (db, pid, s, b, now) => ({
-  territories: await cq.territoriesView(db, s, now),
-  titan: await cq.titanView(db, pid, s, now),
-  targets: await cq.pvpTargets(db, pid, s),
+  territories: scrubUGC(await cq.territoriesView(db, s, now)),
+  titan: scrubUGC(await cq.titanView(db, pid, s, now)),
+  targets: scrubUGC(await cq.pvpTargets(db, pid, s)),
 })));
 router.post('/territory/attack', act((db, pid, s, b, now, ctx) => cq.attackTerritory(db, pid, s, b, now, ctx)));
 router.post('/territory/reinforce', act((db, pid, s, b, now, ctx) => cq.reinforceTerritory(db, pid, s, b, now, ctx)));

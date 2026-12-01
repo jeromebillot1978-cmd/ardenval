@@ -251,4 +251,5 @@ export default {
   'Donjon nettoyé — {*} (niv. {*})': 'Dungeon cleared — {*} (lv. {*})', '🤝 Alliance scellée': '🤝 Alliance sealed', 'La Citadelle des Brumes n’apparaît qu’au niveau {*}.': 'The Citadel of the Mists only appears at level {*}.',
   'Aucun point de talent disponible (1 point par niveau du héros).': 'No talent points available (1 point per hero level).', 'Niveau de héros {*} requis.': 'Hero level {*} required.',
   'Le royaume atteint le niveau {*} : sa renommée s’étend au-delà des brumes.': 'The kingdom reaches level {*}: its renown spreads beyond the mists.', 'Aucun boss vaincu pour l’instant.': 'No boss defeated yet.',
+  'Le chat est désactivé.': 'Chat is disabled.',
 };

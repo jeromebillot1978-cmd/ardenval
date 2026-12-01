@@ -797,4 +797,5 @@ export default {
   'Puissance : {*} → {*}': 'Power: {*} → {*}',
   '(vos pertes : {*}).': '(your losses: {*}).', 'aucune': 'none',
   'Salles vaincues :': 'Rooms cleared:',
+  'Le chat est désactivé sur cette plateforme.': 'Chat is disabled on this platform.', 'Votre message a été filtré : restez courtois.': 'Your message was filtered: please stay polite.',
 };

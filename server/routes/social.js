@@ -15,6 +15,7 @@ import { evolveBots } from '../seed.js';
 import { ah } from '../utils/async.js';
 import { track, adminStats, ADMINS } from '../services/analytics.js';
 import { GameError } from '../utils/errors.js';
+import { scrubUGC } from '../utils/profanity.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -44,7 +45,7 @@ router.get('/leaderboard', ah(async (req, res) => {
     myRank: await repo.rankOf(db, req.player.id),
     total: await repo.countKingdoms(db),
   }));
-  res.json(out);
+  res.json(scrubUGC(out));
 }));
 
 router.get('/reports', ah(async (req, res) => {

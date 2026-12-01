@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import * as repo from '../repo.js';
 import { createPlayer, newToken } from './accounts.js';
 import { GameError } from '../utils/errors.js';
+import { isProfane } from '../utils/profanity.js';
 import { loadState, saveState } from './kingdomStore.js';
 
 const KEY_URL = 'https://sdk.crazygames.com/publicKey.json';
@@ -50,7 +51,8 @@ export async function verifyCgToken(token) {
 }
 
 async function freeUsername(db, wanted) {
-  const base = String(wanted || 'Seigneur').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'Seigneur';
+  let base = String(wanted || 'Seigneur').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'Seigneur';
+  if (isProfane(base)) base = 'Seigneur'; // pseudo refusé par le filtre
   for (let i = 0; i < 50; i++) {
     const name = i ? `${base.slice(0, 14)}${i + 1}` : base;
     if (name.length >= 3 && !(await repo.playerByName(db, name))) return name;
@@ -72,7 +74,7 @@ export async function crazyLogin(db, { token, guestToken }) {
       await repo.renamePlayer(db, guest.id, await freeUsername(db, cg.username));
     } else {
       const name = await freeUsername(db, cg.username);
-      playerId = (await createPlayer(db, { username: name, kingdomName: `Royaume de ${String(cg.username || name).split('.')[0]}` })).id;
+      playerId = (await createPlayer(db, { username: name, kingdomName: `Royaume de ${isProfane(cg.username) ? name : String(cg.username || name).split('.')[0]}` })).id;
       how = 'created';
     }
     await repo.insertCgLink(db, cg.userId, playerId, now);

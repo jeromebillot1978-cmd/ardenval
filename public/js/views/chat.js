@@ -1,9 +1,10 @@
 /**
  * Vue « Chat » : canal mondial et canal d'alliance (rafraîchis toutes les 4 s).
  */
-import { get, post } from '../api.js';
+import { get, post, apiFlags } from '../api.js';
 import { esc } from '../ui.js';
 import { locale } from '../i18n/index.js';
+import { censor, cleanName } from '/shared/profanity.js';
 
 let channel = 'world';
 const msgs = { world: [], alliance: [] };
@@ -12,9 +13,11 @@ let timer = null;
 
 const time = (t) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 // Messages des joueurs : jamais traduits (data-noi18n) ; annonces du héraut : traduites.
-const line = (m) => { const herald = m.author.startsWith('📯'); const raw = herald ? '' : ' data-noi18n'; return `<div class="msg ${m.me ? 'me' : ''} ${herald ? 'herald' : ''}"><span class="msg-time">${time(m.at)}</span> <b class="msg-author"${raw}>${esc(m.author)}</b> <span class="msg-text"${raw}>${esc(m.text)}</span></div>`; };
+const line = (m) => { const herald = m.author.startsWith('📯'); const raw = herald ? '' : ' data-noi18n'; return `<div class="msg ${m.me ? 'me' : ''} ${herald ? 'herald' : ''}"><span class="msg-time">${time(m.at)}</span> <b class="msg-author"${raw}>${esc(herald ? m.author : cleanName(m.author))}</b> <span class="msg-text"${raw}>${esc(censor(m.text))}</span></div>`; };
 
 export function render(g) {
+  // Chat coupé par la plateforme (CrazyGames « disableChat ») : aucun message lu ni envoyé.
+  if (apiFlags.chatDisabled) return `<div class="section-head"><div><h2>💬 Chat</h2><p>Le chat est désactivé sur cette plateforme.</p></div></div>`;
   return `<div class="section-head"><div><h2>💬 Chat</h2><p>Discutez avec tous les seigneurs d’Ardenval ou avec votre alliance. Le héraut annonce conquêtes, pillages et titans terrassés.</p></div></div>
     <section class="panel chat">
       <div class="tabs"><button class="tab ${channel === 'world' ? 'on' : ''}" data-action="chan" data-c="world">🌍 Mondial</button>
@@ -43,6 +46,8 @@ async function fetchNew(ctx) {
 }
 
 export function load(ctx) {
+  clearInterval(timer);
+  if (apiFlags.chatDisabled) return;
   fetchNew(ctx);
   clearInterval(timer);
   timer = setInterval(() => { if (document.getElementById('chat-log')) fetchNew(ctx); else clearInterval(timer); }, 4000);
@@ -55,6 +60,7 @@ export function afterRender(root, ctx) {
     const input = root.querySelector('#chat-in');
     const text = input.value.trim();
     if (!text) return;
+    if (censor(text) !== text) ctx.toast('info', 'Chat', 'Votre message a été filtré : restez courtois.');
     input.value = '';
     try { await post('/world/chat', { channel, text }); fetchNew(ctx); } catch (err) { ctx.toast('error', 'Chat', err.message); input.value = text; }
   });

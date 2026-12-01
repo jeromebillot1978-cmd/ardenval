@@ -27,7 +27,8 @@ export const platform = {
   get enabled() { return env === 'crazygames' || env === 'local'; },
   get env() { return env; },
   get adsAvailable() { return this.enabled; },
-  settings: { muteAudio: false, disableChat: false },
+  // ?disablechat=1 : simule le réglage CrazyGames « disableChat » (tests).
+  settings: { muteAudio: false, disableChat: typeof location !== 'undefined' && /[?&]disablechat=1/i.test(location.search) },
 
   async init() {
     const sdk = SDK();

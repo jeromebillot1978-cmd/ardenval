@@ -2,9 +2,12 @@
  * Vue « Alliance » : fonder, rejoindre, gérer (rangs, candidatures), diplomatie,
  * dons de ressources et classement des alliances.
  */
-import { get } from '../api.js';
+import { get, apiFlags } from '../api.js';
 import { RESOURCES, RESOURCE_INFO } from '/shared/gameData.js';
 import { esc, fmt, openModal, closeModal, confirmBox } from '../ui.js';
+import { cleanName, censor } from '/shared/profanity.js';
+/** Description écrite par un joueur : filtrée, et masquée si la plateforme coupe le chat. */
+const ugcText = (t) => (apiFlags.chatDisabled ? '' : censor(t || ''));
 
 let mine = null, list = null;
 const RANK = { leader: '👑 Chef', officer: '🎖️ Officier', member: '🛡️ Membre' };
@@ -14,7 +17,7 @@ const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 
 function listHTML(g) {
   return `<section class="panel" style="margin-top:1rem"><h3>🏰 Alliances du royaume</h3>
     ${list?.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Alliance</th><th class="num">Membres</th><th class="num">Score</th><th></th></tr></thead><tbody>
-    ${list.map((a) => `<tr class="${mine?.id === a.id ? 'me' : ''}"><td>${a.rank}</td><td><b>[${esc(a.tag)}] ${esc(a.name)}</b><br><small class="muted">${esc(a.description || '')}</small></td>
+    ${list.map((a) => `<tr class="${mine?.id === a.id ? 'me' : ''}"><td>${a.rank}</td><td><b>[${esc(cleanName(a.tag))}] ${esc(cleanName(a.name))}</b><br><small class="muted">${esc(ugcText(a.description) || '')}</small></td>
       <td class="num">${a.members} / 30</td><td class="num">${fmt(a.score)}</td>
       <td>${!mine ? `<button class="btn btn-sm btn-primary" data-action="join-alliance" data-id="${a.id}">${a.open ? 'Rejoindre' : 'Postuler'}</button>`
     : mine.id !== a.id && (mine.myRank !== 'member') ? `<button class="btn btn-sm" data-action="diplo" data-id="${a.id}" data-name="${esc(a.tag)}">Diplomatie</button>` : ''}</td></tr>`).join('')}
@@ -31,17 +34,17 @@ export function render(g) {
   const staff = mine.myRank !== 'member';
   return `${head}
     <section class="panel">
-      <div class="row"><h3 style="margin:0">[${esc(mine.tag)}] ${esc(mine.name)}</h3><span class="pill">${RANK[mine.myRank]}</span><span class="pill">Score <b>${fmt(mine.score)}</b></span>
+      <div class="row"><h3 style="margin:0">[${esc(cleanName(mine.tag))}] ${esc(cleanName(mine.name))}</h3><span class="pill">${RANK[mine.myRank]}</span><span class="pill">Score <b>${fmt(mine.score)}</b></span>
         <span class="pill">${mine.open ? '🔓 Ouverte' : '🔒 Sur candidature'}</span><span class="spacer"></span>
         <button class="btn btn-sm" data-go-chat>💬 Chat d’alliance</button>
         ${mine.myRank === 'leader' ? '<button class="btn btn-sm" data-action="alliance-settings">⚙️ Réglages</button>' : ''}
         <button class="btn btn-sm btn-ghost" data-action="leave-alliance">Quitter</button></div>
-      <p class="muted">${esc(mine.description || 'Pas de description.')}</p>
+      <p class="muted">${esc(ugcText(mine.description) || 'Pas de description.')}</p>
       <p class="muted" style="font-size:.88rem">Bonus actifs pour vous : ${Object.entries(g.allianceBonus || {}).map(([k, v]) => `${k} +${Math.round(v * 100)} %`).join(', ') || '—'}</p>
     </section>
     <section class="panel" style="margin-top:1rem"><h3>👥 Membres (${mine.members.length} / 30)</h3>
       <div class="table-wrap"><table class="table"><thead><tr><th>Royaume</th><th>Rang</th><th class="num">Score</th><th>Vu</th><th></th></tr></thead><tbody>
-      ${mine.members.map((m) => `<tr class="${m.me ? 'me' : ''}"><td><b>${esc(m.name)}</b></td><td>${RANK[m.rank]}</td><td class="num">${fmt(m.score)}</td><td class="muted">${ago(m.lastSeen)}</td>
+      ${mine.members.map((m) => `<tr class="${m.me ? 'me' : ''}"><td><b>${esc(cleanName(m.name))}</b></td><td>${RANK[m.rank]}</td><td class="num">${fmt(m.score)}</td><td class="muted">${ago(m.lastSeen)}</td>
         <td class="row">${m.me ? '' : `<button class="btn btn-sm" data-action="donate" data-id="${m.playerId}" data-name="${esc(m.name)}">🎁 Don</button>`}
         ${staff && !m.me && m.rank !== 'leader' ? `<button class="btn btn-sm btn-ghost" data-action="member" data-op="kick" data-id="${m.playerId}">Exclure</button>` : ''}
         ${mine.myRank === 'leader' && !m.me ? `${m.rank === 'member' ? `<button class="btn btn-sm btn-ghost" data-action="member" data-op="promote" data-id="${m.playerId}">Officier</button>` : m.rank === 'officer' ? `<button class="btn btn-sm btn-ghost" data-action="member" data-op="demote" data-id="${m.playerId}">Rétrograder</button>` : ''}
@@ -51,7 +54,7 @@ export function render(g) {
     ${staff && mine.requests.length ? `<section class="panel" style="margin-top:1rem"><h3>✉️ Candidatures</h3>${mine.requests.map((r) => `<div class="row"><b>${esc(r.name)}</b><span class="muted">score ${fmt(r.score)}</span><span class="spacer"></span>
       <button class="btn btn-sm btn-primary" data-action="request" data-id="${r.id}" data-ok="1">Accepter</button><button class="btn btn-sm btn-ghost" data-action="request" data-id="${r.id}">Refuser</button></div>`).join('')}</section>` : ''}
     <section class="panel" style="margin-top:1rem"><h3>🕊️ Diplomatie</h3>
-      ${mine.relations.length ? mine.relations.map((r) => `<div class="row"><b>[${esc(r.tag)}] ${esc(r.name)}</b><span class="pill">${REL[r.status]}</span>${staff ? `<span class="spacer"></span><button class="btn btn-sm" data-action="diplo" data-id="${r.allianceId}" data-name="${esc(r.tag)}">Modifier</button>` : ''}</div>`).join('') : '<p class="muted">Aucune relation déclarée. En guerre, le butin des attaques est doublé ; un pacte ou une alliance interdit les attaques mutuelles.</p>'}
+      ${mine.relations.length ? mine.relations.map((r) => `<div class="row"><b>[${esc(cleanName(r.tag))}] ${esc(cleanName(r.name))}</b><span class="pill">${REL[r.status]}</span>${staff ? `<span class="spacer"></span><button class="btn btn-sm" data-action="diplo" data-id="${r.allianceId}" data-name="${esc(r.tag)}">Modifier</button>` : ''}</div>`).join('') : '<p class="muted">Aucune relation déclarée. En guerre, le butin des attaques est doublé ; un pacte ou une alliance interdit les attaques mutuelles.</p>'}
     </section>
     ${listHTML(g)}`;
 }

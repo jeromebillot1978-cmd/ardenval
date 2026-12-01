@@ -6,6 +6,7 @@ import { RESOURCE_INFO, RESOURCES, RARITIES, ITEM_SLOTS } from '/shared/gameData
 import { formatDuration } from '/shared/rules.js';
 import { get } from '../api.js';
 import { fmt, need, esc, openModal, closeModal } from '../ui.js';
+import { cleanName } from '/shared/profanity.js';
 
 let data = null;
 let loadedAt = 0;
@@ -84,7 +85,7 @@ function auctionHTML(g) {
     ${!auctions ? '<p class="muted">Chargement…</p>' : rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Lot</th><th>Vendeur</th><th class="num">Prix</th><th></th></tr></thead><tbody>
     ${rows.map((a) => `<tr class="${a.mine ? 'me' : ''}"><td>${a.kind === 'item' ? `<b style="color:${a.rarityColor}">${a.item.icon} ${esc(a.item.name)}</b> <small class="muted">${RARITIES[a.item.rarity].name} · ${ITEM_SLOTS[a.item.slot].name} · niv. ${a.item.level}</small>`
     : `${RESOURCE_INFO[a.res].icon} <b>${fmt(a.qty)}</b> ${RESOURCE_INFO[a.res].name} <small class="muted">(${a.unit} 🪙/u)</small>`}</td>
-      <td>${esc(a.seller)}</td><td class="num">${fmt(a.price)} 🪙</td>
+      <td>${esc(cleanName(a.seller))}</td><td class="num">${fmt(a.price)} 🪙</td>
       <td>${a.mine ? `<button class="btn btn-sm btn-ghost" data-action="ah-cancel" data-id="${a.id}">Retirer</button>` : `<button class="btn btn-sm btn-primary" data-action="ah-buy" data-id="${a.id}" ${need({ gold: a.price })}>Acheter</button>`}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Aucun lot en vente. Soyez le premier marchand !</p>'}
   </section>`;
