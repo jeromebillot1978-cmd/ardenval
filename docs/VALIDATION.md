@@ -25,4 +25,4 @@ langue (aucun texte français visible) et erreurs JavaScript.
 
 ⚠️ Les deux avertissements viennent de Safari émulé sans carte graphique (WebKit headless) :
 le canevas du mode action est agrandi par le processeur. Un vrai iPhone/iPad compose ce canevas sur
-le GPU. Le jeu reste juste à faible cadence (pas de temps fixe à 60 Hz). À confirmer sur un appareil réel.
+le GPU. Même à faible cadence, la physique reste juste (pas de temps fixe à 60 Hz). À confirmer sur un appareil réel.
