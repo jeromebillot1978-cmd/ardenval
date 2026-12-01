@@ -9,6 +9,7 @@ import { armyPicker } from '../armyPicker.js';
 import { showBattle } from './map.js';
 import { adButton } from '../rewards.js';
 import { creatureSVG } from '../art/index.js';
+import { ABILITIES } from '/shared/content/enemies.js';
 
 let data = null;
 const bonusText = (b) => Object.entries(b).map(([k, v]) => {
@@ -32,7 +33,7 @@ export function render(g) {
       <div class="row"><div class="titan-icon">${creatureSVG(`titan:${t.id}`, 84) || t.icon}</div><div style="flex:1">
         <h3 style="margin:0">Titan : ${esc(t.name)} <span class="lvl">· niveau ${t.level}</span></h3>
         <div class="titan-hp"><i style="width:${(t.hp / t.maxHp) * 100}%"></i><span>${fmt(t.hp)} / ${fmt(t.maxHp)} PV</span></div>
-        <div class="muted" style="font-size:.88rem">Capacités : ${t.abilities.join(', ')} · Vos dégâts : <b>${fmt(t.myDamage)}</b>. Chaque assaut rapporte or et cristal ; à sa mort, tous les participants sont récompensés selon leurs dégâts, et le meilleur reçoit un <b>artefact</b>.</div>
+        <div class="muted" style="font-size:.88rem">Capacités : ${t.abilities.map((a) => ABILITIES[a]?.name || a).join(', ')} · Vos dégâts : <b>${fmt(t.myDamage)}</b>. Chaque assaut rapporte or et cristal ; à sa mort, tous les participants sont récompensés selon leurs dégâts, et le meilleur reçoit un <b>artefact</b>.</div>
       </div></div>
       ${t.dead ? `<p class="ok">💀 Le titan est tombé. Le suivant surgira dans <b>${formatDuration(t.respawnIn)}</b>.</p>`
     : g.level < g.unlocks.titan ? `<p class="muted">Niveau ${g.unlocks.titan} requis pour affronter un titan.</p>`

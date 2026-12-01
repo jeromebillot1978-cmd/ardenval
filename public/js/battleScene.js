@@ -15,9 +15,10 @@ import { portraitSVG } from './portrait.js';
 import { floatText, shake, burst } from './fx.js';
 import { sfx } from './audio/sfx.js';
 import { say } from './audio/ambient.js';
+import { locale, numberFormat } from './i18n/index.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nf = new Intl.NumberFormat('fr-FR');
+const nf = { format: (n) => numberFormat().format(n) };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function sideHTML(side, units, initial, hero, who) {

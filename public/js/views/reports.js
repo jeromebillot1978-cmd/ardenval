@@ -6,6 +6,7 @@ import { stackArt } from '../art/index.js';
 import { RESOURCES, RESOURCE_INFO, UNITS, ENEMIES } from '/shared/gameData.js';
 import { get } from '../api.js';
 import { esc, fmt, rewardHTML } from '../ui.js';
+import { locale } from '../i18n/index.js';
 
 let cache = null;
 let loading = false;
@@ -85,7 +86,7 @@ export function render() {
     const won = r.data.winner === persp;
     return `<details class="panel report"><summary>
         <span class="result-tag ${won ? 'win' : 'loss'}">${won ? 'Victoire' : 'Défaite'}</span>
-        <b style="flex:1">${esc(r.title)}</b><span class="muted">${new Date(r.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+        <b style="flex:1">${esc(r.title)}</b><span class="muted">${new Date(r.created_at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}</span>
       </summary>${battleHTML(r.data, persp)}</details>`;
   }).join('')}</div>`;
 }

@@ -14,9 +14,10 @@ import { SPECIAL_BUILDINGS, EMBLEMS, COSMETICS, CATEGORIES, RARITY } from '/shar
 import { creatureSVG } from '../art/index.js';
 import { openDecree } from '../royalEvents.js';
 import { esc, fmt } from '../ui.js';
+import { locale } from '../i18n/index.js';
 
 let tab = 'story';
-const date = (t) => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const date = (t) => new Date(t).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const TABS = [['story', '📜 Récit'], ['decisions', '⚖️ Décisions'], ['consequences', '🔮 Conséquences'], ['chains', '📖 Histoires'], ['heroes', '🦸 Héros'],
   ['bosses', '👹 Boss'], ['regions', '🗺️ Régions'], ['treasury', '👑 Trésor royal'], ['feats', '🏆 Hauts faits']];
 

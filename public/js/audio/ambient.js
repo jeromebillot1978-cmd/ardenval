@@ -13,6 +13,7 @@
  *  Tout démarre au premier geste du joueur (règle des navigateurs).
  * ============================================================================
  */
+import { tr, i18n, locale } from '../i18n/index.js';
 const PREF_KEY = 'ardenval_sound';
 const prefs = (() => {
   try { return { music: true, ambience: true, voices: true, sfx: true, muted: false, volume: 0.5, ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') }; }
@@ -207,9 +208,9 @@ export function say(kind) {
   if (now - lastVoice < 2500) return;
   lastVoice = now;
   const list = LINES[kind]; if (!list) return;
-  const u = new SpeechSynthesisUtterance(list[Math.floor(Math.random() * list.length)]);
-  u.lang = 'fr-FR';
-  const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('fr'));
+  const u = new SpeechSynthesisUtterance(tr(list[Math.floor(Math.random() * list.length)]));
+  u.lang = locale() === 'fr-FR' ? 'fr-FR' : 'en-GB';
+  const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith(i18n.lang));
   if (v) u.voice = v;
   u.pitch = kind === 'hero' ? 0.9 : 0.7 + Math.random() * 0.3; u.rate = 1.05; u.volume = Math.min(1, prefs.volume * 1.6);
   speechSynthesis.cancel(); speechSynthesis.speak(u);

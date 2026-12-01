@@ -47,6 +47,7 @@ import * as chronicle from './views/chronicle.js';
 import * as exploration from './views/exploration.js';
 import { openDecree, updateDecreeButton } from './royalEvents.js';
 import { EMBLEMS, COSMETICS } from '/shared/content/kingdomEvents.js';
+import { locale, i18n, I18N_COMPLETE, installTranslator } from './i18n/index.js';
 
 const VIEWS = { kingdom, adventure, hero, army, research, map, world, alliance, chat, quests, market, reports, achievements, chronicle, exploration, ranking, stats };
 /** Vues qui ne se redessinent pas à chaque synchronisation (données chargées à part). */
@@ -507,7 +508,7 @@ function renderUnread() {
   if (store.unread > 0) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 }
 const notifHTML = (n) => `<div class="notif n-${n.type} ${n.read ? '' : 'unread'}">
-  <time>${new Date(n.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time>
+  <time>${new Date(n.created_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</time>
   <b>${esc(n.title)}</b><div class="muted">${esc(n.message)}</div></div>`;
 function prependNotif(n) { $('#drawer-list').insertAdjacentHTML('afterbegin', notifHTML(n)); }
 
@@ -550,6 +551,13 @@ function openAccount() {
       <label class="row">Volume <input type="range" min="0" max="1" step="0.05" value="${sound.prefs.volume}" id="snd-vol" style="flex:1"/></label>
     </section>
     <section class="panel stack" style="margin-bottom:1rem">
+      <b>🌐 Langue / Language</b>
+      <div class="row" data-noi18n>
+        <button class="btn btn-sm ${i18n.lang === 'en' ? 'btn-gold' : ''}" data-lang="en">🇬🇧 English</button>
+        <button class="btn btn-sm ${i18n.lang === 'fr' ? 'btn-gold' : ''}" data-lang="fr">🇫🇷 Français</button>
+      </div>
+    </section>
+    <section class="panel stack" style="margin-bottom:1rem">
       <b>✒️ Renommer le royaume</b>
       <form id="f-rename" class="row"><input name="name" value="${esc(store.game.name)}" maxlength="40" style="flex:1" /><button class="btn">Renommer</button></form>
     </section>
@@ -559,6 +567,11 @@ function openAccount() {
       ${platform.enabled ? '' : `<button class="btn btn-sm btn-ghost" id="b-switch">Autre compte</button><button class="btn btn-sm" id="b-logout">${p.isGuest ? 'Quitter' : 'Se déconnecter'}</button>`}
     </div>`, (root) => {
     root.querySelectorAll('[data-snd]').forEach((el) => el.addEventListener('change', () => { sound.start(); sound.set(el.dataset.snd, el.checked); }));
+    root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.lang === i18n.lang) return;
+      platform.setLanguage(b.dataset.lang);
+      location.reload();
+    }));
     root.querySelector('#snd-vol').addEventListener('input', (e) => { sound.start(); sound.set('volume', Number(e.target.value)); });
     root.querySelector('#f-upgrade')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -748,7 +761,9 @@ async function boot() {
   bindGlobal();
   await platform.init();
   platform.loadingStart();
-  document.documentElement.lang = platform.language();
+  // Langue : anglais par défaut, français si le joueur/le SDK/le navigateur est en français.
+  i18n.lang = (I18N_COMPLETE || platform.explicitLanguage()) ? platform.language() : 'fr';
+  installTranslator();
   platform.on('mute', (m) => sound.duck(m));
   if (platform.settings.muteAudio) sound.duck(true); // son coupé par CrazyGames dès l'arrivée
   platform.on('chat', () => applyPlatformUI());

@@ -9,12 +9,13 @@ import { formatDuration } from '/shared/rules.js';
 import { creatureSVG } from '../art/index.js';
 import { adButton } from '../rewards.js';
 import { fmt, esc } from '../ui.js';
+import { locale } from '../i18n/index.js';
 
 const time = (t) => {
   const d = new Date(t);
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
-  return sameDay ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return sameDay ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 };
 
 const rewardLabel = (r) => {

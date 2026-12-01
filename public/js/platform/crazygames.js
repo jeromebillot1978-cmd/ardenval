@@ -70,6 +70,11 @@ export const platform = {
     for (const l of navigator.languages || [navigator.language]) { const p = pick(l); if (p) return p; }
     return 'en';
   },
+  /** true si le joueur a choisi sa langue lui-même (réglages ou ?lang=). */
+  explicitLanguage() {
+    try { if (localStorage.getItem('ardenval_lang')) return true; } catch { /* ignoré */ }
+    try { return !!new URLSearchParams(location.search).get('lang'); } catch { return false; }
+  },
   setLanguage(l) { try { localStorage.setItem('ardenval_lang', l === 'fr' ? 'fr' : 'en'); } catch { /* ignoré */ } },
 
   /**

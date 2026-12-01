@@ -4,6 +4,7 @@
  */
 import { RESOURCES, RESOURCE_INFO } from '/shared/gameData.js';
 import { iconSVG } from './art/icons.js';
+import { i18n, numberFormat } from './i18n/index.js';
 const ri = (r, size = 18) => iconSVG('resource', r, size);
 
 /** Échappe une chaîne pour l'insérer sans risque dans du HTML. */
@@ -11,20 +12,21 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const nf = new Intl.NumberFormat('fr-FR');
-/** 12 345 */
-export const fmt = (n) => nf.format(Math.floor(n));
+/** 12 345 (français) ou 12,345 (anglais) selon la langue active. */
+export const fmt = (n) => numberFormat().format(Math.floor(n));
+/** Virgule décimale en français, point en anglais. */
+const dp = (s) => (i18n.lang === 'fr' ? s.replace('.', ',') : s);
 /** 12,3 k / 1,2 M pour les grands nombres. */
 export function short(n) {
   n = Math.floor(n);
-  if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(1).replace('.', ',')} M`;
-  if (Math.abs(n) >= 1e4) return `${(n / 1e3).toFixed(1).replace('.', ',')} k`;
-  return nf.format(n);
+  if (Math.abs(n) >= 1e6) return `${dp((n / 1e6).toFixed(1))} M`;
+  if (Math.abs(n) >= 1e4) return `${dp((n / 1e3).toFixed(1))} k`;
+  return fmt(n);
 }
 /** Nombre à une décimale, virgule française. */
-export const dec = (n) => n.toFixed(1).replace('.', ',');
+export const dec = (n) => dp(n.toFixed(1));
 /** Taux par minute avec signe. */
-export const rate = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}/min`;
+export const rate = (n) => `${n >= 0 ? '+' : ''}${dp(n.toFixed(1))}/min`;
 
 /**
  * Pastilles de coût. Chaque pastille porte data-res/data-amt pour que le

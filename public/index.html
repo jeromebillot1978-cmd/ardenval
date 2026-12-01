@@ -151,6 +151,15 @@
 
   <!-- Écran de chargement -->
   <div id="loader" class="loader"><div class="loader-crest">🏰</div><p>Chargement du royaume…</p></div>
+  <script>
+    /* Écran de chargement dans la bonne langue avant le démarrage du jeu (anglais par défaut). */
+    (function () {
+      var l = '';
+      try { l = localStorage.getItem('ardenval_lang') || new URLSearchParams(location.search).get('lang') || ''; } catch (e) { /* ignoré */ }
+      if (!l) l = (navigator.languages || [navigator.language || '']).filter(function (x) { return /^(fr|en)/i.test(x); })[0] || 'en';
+      if (!/^fr/i.test(l)) { document.documentElement.lang = 'en'; document.querySelector('#loader p').textContent = 'Loading the kingdom…'; }
+    })();
+  </script>
 
   <script type="module" src="/js/main.js"></script>
 </body>

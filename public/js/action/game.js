@@ -18,6 +18,7 @@
 import { T, ROWS, SOLID, SPIKE, LEDGE, generateLevel, ARCHETYPE } from './level.js';
 import { renderTiles, drawBackground, drawHero, drawEnemy, drawBoss, drawCandle, drawPickup, drawProjectile, drawDoor, theme } from './sprites.js';
 import { sfx, startMusic, stopMusic } from './audio.js';
+import { tr } from '../i18n/index.js';
 
 export const W = 480, H = 272;
 const G = 0.42, MAX_FALL = 7.5, RUN = 1.9, JUMP = -6.9;
@@ -599,6 +600,7 @@ export function createGame(canvas, run, onEnd) {
     c.fillStyle = color; c.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, ratio))), h);
   }
   function text(str, x, y, size = 8, color = '#efe2c4', align = 'left') {
+    str = tr(str); // traduction (mise en cache) des textes dessinés
     c.font = `700 ${size}px "Cinzel", Georgia, serif`;
     c.textAlign = align; c.textBaseline = 'top';
     c.fillStyle = '#000'; c.fillText(str, x + 1, y + 1);

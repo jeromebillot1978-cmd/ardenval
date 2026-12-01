@@ -3,14 +3,16 @@
  */
 import { get, post } from '../api.js';
 import { esc } from '../ui.js';
+import { locale } from '../i18n/index.js';
 
 let channel = 'world';
 const msgs = { world: [], alliance: [] };
 const last = { world: 0, alliance: 0 };
 let timer = null;
 
-const time = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const line = (m) => `<div class="msg ${m.me ? 'me' : ''} ${m.author.startsWith('📯') ? 'herald' : ''}"><span class="msg-time">${time(m.at)}</span> <b class="msg-author">${esc(m.author)}</b> <span class="msg-text">${esc(m.text)}</span></div>`;
+const time = (t) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+// Messages des joueurs : jamais traduits (data-noi18n) ; annonces du héraut : traduites.
+const line = (m) => { const herald = m.author.startsWith('📯'); const raw = herald ? '' : ' data-noi18n'; return `<div class="msg ${m.me ? 'me' : ''} ${herald ? 'herald' : ''}"><span class="msg-time">${time(m.at)}</span> <b class="msg-author"${raw}>${esc(m.author)}</b> <span class="msg-text"${raw}>${esc(m.text)}</span></div>`; };
 
 export function render(g) {
   return `<div class="section-head"><div><h2>💬 Chat</h2><p>Discutez avec tous les seigneurs d’Ardenval ou avec votre alliance. Le héraut annonce conquêtes, pillages et titans terrassés.</p></div></div>

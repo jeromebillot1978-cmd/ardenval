@@ -4,3 +4,4 @@ data/*.db*
 .vercel
 .DS_Store
 dist/
+scripts/i18n-missing.json
