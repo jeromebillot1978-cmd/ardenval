@@ -146,10 +146,11 @@ export function tr(text, depth = 0) {
       if (t.some((x, i) => x !== pieces[i])) out = t.join('');
     }
     // Libellé suivi de deux-points (« Marchand ambulant : ») : on traduit le libellé.
-    if (out === undefined && /\S\s?:$/.test(s)) {
-      const lab = s.replace(/\s?:$/, '');
+    // … ou d'un séparateur (« Fête des moissons · »).
+    if (out === undefined && /\S\s?[:·—–]$/.test(s)) {
+      const lab = s.replace(/\s?[:·—–]$/, '');
       const t = tr(lab, depth);
-      if (t !== lab) out = t + ':';
+      if (t !== lab) out = t + (s.endsWith(':') ? ':' : ` ${s.slice(-1)}`);
     }
     // Ponctuation finale en trop (« … ».) : on traduit sans elle.
     if (out === undefined && /[^.][.!]$/.test(s)) {
