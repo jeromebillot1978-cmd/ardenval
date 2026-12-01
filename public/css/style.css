@@ -729,3 +729,17 @@ button.reward-tile { cursor: pointer; }
   .coach-body p { font-size: .85rem; }
   .coach-actions .btn-lg { padding: .6rem .9rem; font-size: .98rem; }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Confidentialité et conditions (bandeau nouveaux joueurs + fenêtre)        */
+/* -------------------------------------------------------------------------- */
+.legal-notice { position: fixed; top: calc(.6rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 65; width: min(720px, calc(100vw - 1.2rem));
+  display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border-radius: 14px; background: linear-gradient(180deg, var(--panel-2), var(--bg-2));
+  border: 1px solid var(--gold-2, #e3b54a); box-shadow: var(--shadow); font-size: .88rem; line-height: 1.35; animation: coachIn .35s ease-out; }
+.legal-notice a { color: var(--gold-2, #e3b54a); text-decoration: underline; }
+.legal-notice-actions { display: flex; gap: .4rem; flex-shrink: 0; }
+@media (max-width: 560px) { .legal-notice { flex-direction: column; align-items: stretch; font-size: .82rem; } .legal-notice-actions { justify-content: flex-end; } }
+.legal h3 { margin: 1.1rem 0 .4rem; font-size: 1.02rem; color: var(--gold-2, #e3b54a); }
+.legal p, .legal li { font-size: .9rem; line-height: 1.5; }
+.legal ul { padding-left: 1.2rem; margin: .3rem 0; display: grid; gap: .3rem; }
+.legal a { color: var(--gold-2, #e3b54a); }

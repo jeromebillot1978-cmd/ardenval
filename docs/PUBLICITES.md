@@ -29,3 +29,8 @@ le jeu continue, aucune erreur console.
 - `public/js/rewards.js` : messages par code, `removeAdButtons()`.
 - `public/js/main.js` : masquage immédiat + nouveau rendu quand CrazyGames renvoie `adsDisabled`.
 - `scripts/build.mjs` : `ARDENVAL_REWARDED`.
+
+# Confidentialité et conditions (exigence CrazyGames)
+- `public/js/legal.js` : texte FR/EN, bandeau aux nouveaux joueurs (une fois, clé `ardenval_legal_ok`),
+  fenêtre complète ; lien dans ⚙️ Compte et sur l'écran de connexion (`[data-legal]`).
+- Réponse au portail : « In-game mention of Terms & Conditions and/or Privacy Policy » → **Yes**.

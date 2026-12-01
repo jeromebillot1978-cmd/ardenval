@@ -19,6 +19,7 @@ import { startTutorial } from './tutorial.js';
 import { sound, say } from './audio/ambient.js';
 import { isoEnv } from './iso/kingdom.js';
 import { platform } from './platform/crazygames.js';
+import { bindLegalLinks, showLegalNotice } from './legal.js';
 import { watchAd, dailyModal, rewardReveal, trackClient, adButton, removeAdButtons, SESSION } from './rewards.js';
 import { initOnboarding, updateOnboarding } from './onboarding.js';
 import * as stats from './views/stats.js';
@@ -181,6 +182,7 @@ async function enterGame(player) {
   hideLoader();
   platform.loadingStop();
   platform.gameplayStart();
+  showLegalNotice(); // mention confidentialité / conditions pour les nouveaux joueurs (exigence CrazyGames)
   initOnboarding({ ctx, go: (v) => navigate(v, true), view: () => store.view, showBattle: (b) => showBattle(b, ctx) });
   updateOnboarding(store.game);
   // L'ancien tour guidé n'est plus lancé automatiquement : le coach des premières minutes le remplace (❔ le relance).
@@ -566,6 +568,11 @@ function openAccount() {
       <b>✒️ Renommer le royaume</b>
       <form id="f-rename" class="row"><input name="name" value="${esc(store.game.name)}" maxlength="40" style="flex:1" /><button class="btn">Renommer</button></form>
     </section>
+    <section class="panel stack" style="margin-bottom:1rem">
+      <b>📜 Confidentialité et conditions</b>
+      <span class="muted" style="font-size:.9rem">Données enregistrées, vos droits et les règles du jeu. Pour supprimer vos données : jercat.bilman@gmail.com</span>
+      <div class="row"><button class="btn btn-sm" data-legal>Lire la politique de confidentialité et les conditions</button></div>
+    </section>
     <div class="row">
       <button class="btn btn-danger btn-sm" id="b-reset">Recommencer une partie</button>
       <span class="spacer"></span>
@@ -764,6 +771,7 @@ async function boot() {
   if (brand) brand.innerHTML = iconSVG('building', 'townhall', 42);
   bindAuth();
   bindGlobal();
+  bindLegalLinks();
   await platform.init();
   platform.loadingStart();
   // Langue : anglais par défaut, français si le joueur/le SDK/le navigateur est en français.
