@@ -501,7 +501,8 @@ body.action-open #game-screen * { animation-play-state: paused !important; }
   .action-top { position: absolute; top: .4rem; right: .5rem; left: auto; transform: none; width: auto; z-index: 3; }
   .action-title, .quit-label { display: none; }
   .action-buttons .icon-btn, .action-buttons .btn { opacity: .85; min-height: 36px; min-width: 36px; width: 36px; height: 36px; padding: 0; }
-  .action-stage { width: min(100%, calc((100vh - 20px) * 480 / 272)); }
+  /* Téléphone à l'horizontale : le jeu occupe toute la hauteur (règle prioritaire sur .has-touch). */
+  .action-stage, .action-overlay.has-touch .action-stage { width: min(100%, calc((100vh - 20px) * 480 / 272)); }
   .touch { position: absolute; bottom: .5rem; left: 0; right: 0; pointer-events: none; }
   .touch button { pointer-events: auto; opacity: .8; }
 }

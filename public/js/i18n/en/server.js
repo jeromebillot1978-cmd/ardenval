@@ -252,4 +252,7 @@ export default {
   'Aucun point de talent disponible (1 point par niveau du héros).': 'No talent points available (1 point per hero level).', 'Niveau de héros {*} requis.': 'Hero level {*} required.',
   'Le royaume atteint le niveau {*} : sa renommée s’étend au-delà des brumes.': 'The kingdom reaches level {*}: its renown spreads beyond the mists.', 'Aucun boss vaincu pour l’instant.': 'No boss defeated yet.',
   'Le chat est désactivé.': 'Chat is disabled.',
+  '[{*}] {*} est née. Invitez d’autres seigneurs !': '[{*}] {*} is born. Invite other lords!', '[{*}] {*} a décliné votre candidature.': '[{*}] {*} declined your application.',
+  '[{*}] {*} déclare : {*} avec [{*}] {*}.': '[{*}] {*} declares: {*} with [{*}] {*}.', 'guerre': 'war', 'pacte de non-agression': 'non-aggression pact', 'alliance': 'alliance', 'neutre': 'neutral',
+  '{*} est bâti.': '{*} is built.', '{*} atteint le niveau {*}.': '{*} reaches level {*}.',
 };

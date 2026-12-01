@@ -50,19 +50,62 @@ function walk(v, out, field = '') {
 }
 
 /* --------------------------------- Code ---------------------------------- */
+/**
+ * Lit toutes les chaînes d'un fichier JS, y compris celles imbriquées dans
+ * les ${…} des gabarits (ex. `${ok ? 'Oui' : 'Non'}`) : petit analyseur qui
+ * suit commentaires, chaînes, gabarits et expressions régulières.
+ */
+function literals(code) {
+  const out = [];
+  let i = 0;
+  const n = code.length;
+  const regexOK = (j) => { let k = j - 1; while (k >= 0 && /\s/.test(code[k])) k--; return k < 0 || /[(,=:[!&|?{};+\-*%<>~^]/.test(code[k]) || /\b(return|typeof|case|in|of)$/.test(code.slice(Math.max(0, k - 6), k + 1)); };
+  function readTemplate() { // code[i] === '`'
+    i++;
+    let text = '';
+    while (i < n && code[i] !== '`') {
+      if (code[i] === '\\') { text += code[i] + code[i + 1]; i += 2; continue; }
+      if (code[i] === '$' && code[i + 1] === '{') {
+        i += 2; text += '{*}';
+        const start = i; let depth = 1;
+        while (i < n && depth) {
+          const c = code[i];
+          if (c === '{') { depth++; i++; } else if (c === '}') { depth--; i++; }
+          else if (c === "'" || c === '"') readQuoted(c, true);
+          else if (c === '`') { const inner = readTemplate(); out.push(inner); }
+          else i++;
+        }
+        // chaînes simples de l'expression : collectées par readQuoted(…, true)
+        void start;
+        continue;
+      }
+      text += code[i++];
+    }
+    i++;
+    return text;
+  }
+  function readQuoted(q, collect) {
+    i++; let text = '';
+    while (i < n && code[i] !== q && code[i] !== '\n') { if (code[i] === '\\') { text += code[i] + code[i + 1]; i += 2; } else text += code[i++]; }
+    i++;
+    if (collect) out.push(text);
+    return text;
+  }
+  while (i < n) {
+    const c = code[i];
+    if (c === '/' && code[i + 1] === '/') { while (i < n && code[i] !== '\n') i++; continue; }
+    if (c === '/' && code[i + 1] === '*') { i = code.indexOf('*/', i + 2); i = i < 0 ? n : i + 2; continue; }
+    if (c === "'" || c === '"') { out.push(readQuoted(c, false)); continue; }
+    if (c === '`') { out.push(readTemplate()); continue; }
+    if (c === '/' && regexOK(i)) { i++; let cls = false; while (i < n && code[i] !== '\n') { if (code[i] === '\\') { i += 2; continue; } if (code[i] === '[') cls = true; else if (code[i] === ']') cls = false; else if (code[i] === '/' && !cls) break; i++; } i++; continue; }
+    i++;
+  }
+  return out;
+}
+
 function stringsOf(code) {
   const out = [];
-  // Commentaires ignorés ; chaînes '…' "…" et gabarits `…` (${…} → {*}).
-  const re = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|\$\{(?:[^{}]|\{[^{}]*\})*\}|[^`\\])*`|\/(?![*/])(?:\\.|\[[^\]\n]*\]|[^/\n\\])+\/[gimsuy]*/g;
-  for (const m of code.matchAll(re)) {
-    const t = m[0];
-    if (t.startsWith('//') || t.startsWith('/*') || (t.startsWith('/') && !t.startsWith('//'))) continue;
-    let body = t.slice(1, -1);
-    if (t[0] === '`') {
-      // gabarits imbriqués : on remplace les ${…} (y compris imbriqués) par {*}
-      let prev;
-      do { prev = body; body = body.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '{*}'); } while (body !== prev);
-    }
+  for (let body of literals(code)) {
     body = body.replace(/\\n/g, ' ').replace(/\\'/g, '\'').replace(/\\"/g, '"');
     // Découpe aux balises HTML et aux entités : chaque morceau = un nœud de texte.
     for (let seg of body.split(/<[^>]*>/)) {
