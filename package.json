@@ -9,7 +9,8 @@
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js",
     "build": "node scripts/build.mjs web",
-    "build:crazygames": "node scripts/build.mjs crazygames"
+    "build:crazygames": "node scripts/build.mjs crazygames",
+    "build:playgama": "node scripts/build.mjs playgama"
   },
   "license": "MIT",
   "dependencies": {
