@@ -539,7 +539,7 @@ function openAccount() {
   openModal(`
     <h2>⚙️ Compte</h2>
     <p>Connecté en tant que <b>${esc(p.username)}</b>${p.isGuest ? ' <span class="pill">invité</span>' : ''}.</p>
-    ${platform.enabled ? `<p class="muted">Votre progression est liée à votre compte CrazyGames${store.game.profile?.username ? ` (<b>${esc(store.game.profile.username)}</b>)` : ''} et sauvegardée automatiquement.</p>` : ''}
+    ${platform.isCrazyGames ? `<p class="muted">Votre progression est liée à votre compte CrazyGames${store.game.profile?.username ? ` (<b>${esc(store.game.profile.username)}</b>)` : ''} et sauvegardée automatiquement.</p>` : ''}
     ${p.isGuest && !platform.enabled ? `
       <section class="panel stack" style="margin-bottom:1rem">
         <b>💾 Protégez votre royaume</b>
